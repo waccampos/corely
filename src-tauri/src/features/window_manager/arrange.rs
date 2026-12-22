@@ -85,7 +85,9 @@ fn workareas(conn: &RustConnection, root: Window, atoms: &Atoms) -> Vec<Rect> {
         .copied()
         .unwrap_or(0);
     let rects = |v: Vec<u32>| {
-        v.chunks_exact(4)
+        v.as_chunks::<4>()
+            .0
+            .iter()
             .map(|c| Rect::new(c[0] as i32, c[1] as i32, c[2], c[3]))
             .collect::<Vec<_>>()
     };

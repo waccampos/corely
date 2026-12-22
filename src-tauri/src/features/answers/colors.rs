@@ -166,10 +166,9 @@ pub fn evaluate(query: &str) -> Option<Answer> {
         (c, c.rgb(), c.hsl())
     } else if let Some(c) = parse_rgb(q) {
         (c, c.hex(), c.hsl())
-    } else if let Some(c) = parse_hsl(q) {
-        (c, c.hex(), c.rgb())
     } else {
-        return None;
+        let c = parse_hsl(q)?;
+        (c, c.hex(), c.rgb())
     };
     let mut r = Answer::new(Kind::Color, q, value).with_detail(detail);
     r.color = Some(color.hex());

@@ -1,53 +1,24 @@
-//! User scripts: executables in `~/.config/corely/scripts` that show up in
-//! the launcher. Metadata lives in comments near the top of the file:
-//!
-//! ```sh
-//! #!/bin/bash
-//! # @corely.title Limpar Downloads
-//! # @corely.description Apaga arquivos com mais de 30 dias
-//! # @corely.icon 🧹
-//! # @corely.mode output        (silent | output | copy)
-//! # @corely.argument pasta      (optional: the launcher asks for one argument)
-//! ```
+//! Runs a script with a timeout and bounded output.
 
 use std::fs;
 use std::io::Read;
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-const HEADER_LINES: usize = 30;
-const TIMEOUT: Duration = Duration::from_secs(30);
+use super::folder::{is_executable, resolve_inside};
+
+pub const TIMEOUT: Duration = Duration::from_secs(30);
+
 const MAX_OUTPUT_BYTES: usize = 64 * 1024;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Mode {
-    /// Run and close the launcher.
-    Silent,
-    /// Show stdout/stderr in Corely.
-    Output,
-    /// Copy stdout to the clipboard and close.
-    Copy,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScriptInfo {
-    pub path: String,
-    pub file_name: String,
-    pub title: String,
-    pub description: Option<String>,
-    pub icon: Option<String>,
-    pub mode: Mode,
-    /// Placeholder for the single argument, when the script takes one.
-    pub argument: Option<String>,
-}
+/// How long to keep reading after the script itself is gone: anything it
+/// left running in the background may hold the pipes open forever.
+const DRAIN_GRACE: Duration = Duration::from_millis(300);
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,142 +27,6 @@ pub struct ScriptOutput {
     pub stderr: String,
     pub code: Option<i32>,
     pub timed_out: bool,
-}
-
-pub fn scripts_dir() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    Some(base.join("corely").join("scripts"))
-}
-
-const EXAMPLE_NAME: &str = "exemplo-ola.sh";
-const EXAMPLE: &str = r#"#!/usr/bin/env bash
-# @corely.title Olá do Corely
-# @corely.description Script de exemplo: mostra a data e o argumento recebido
-# @corely.icon 👋
-# @corely.mode output
-# @corely.argument seu nome
-
-echo "Olá, ${1:-mundo}!"
-echo "Hoje é $(date '+%d/%m/%Y %H:%M')."
-echo
-echo "Edite ou apague este arquivo em: $(dirname "$0")"
-"#;
-
-/// Creates the folder (with an example script) the first time.
-fn ensure_dir(dir: &Path) -> std::io::Result<()> {
-    if dir.exists() {
-        return Ok(());
-    }
-    fs::create_dir_all(dir)?;
-    let example = dir.join(EXAMPLE_NAME);
-    fs::write(&example, EXAMPLE)?;
-    fs::set_permissions(&example, fs::Permissions::from_mode(0o755))
-}
-
-/// Parses `@corely.*` metadata from the first lines of a script.
-pub fn parse_metadata(file_name: &str, path: &str, head: &str) -> ScriptInfo {
-    let mut info = ScriptInfo {
-        path: path.to_string(),
-        file_name: file_name.to_string(),
-        title: title_from_file_name(file_name),
-        description: None,
-        icon: None,
-        mode: Mode::Silent,
-        argument: None,
-    };
-    for line in head.lines().take(HEADER_LINES) {
-        // Only comment lines count: "# @corely.x", "// @corely.x", "-- @corely.x".
-        let trimmed = line.trim_start();
-        let body = ["#", "//", "--", ";"]
-            .iter()
-            .find_map(|c| trimmed.strip_prefix(c));
-        let Some(rest) = body.map(str::trim_start).and_then(|b| b.strip_prefix("@corely.")) else {
-            continue;
-        };
-        let (key, value) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
-        let value = value.trim();
-        match key {
-            "title" if !value.is_empty() => info.title = value.to_string(),
-            "description" if !value.is_empty() => info.description = Some(value.to_string()),
-            "icon" if !value.is_empty() => info.icon = Some(value.to_string()),
-            "mode" => {
-                info.mode = match value {
-                    "output" => Mode::Output,
-                    "copy" => Mode::Copy,
-                    _ => Mode::Silent,
-                }
-            }
-            "argument" => {
-                info.argument = Some(if value.is_empty() {
-                    "argumento".into()
-                } else {
-                    value.to_string()
-                })
-            }
-            _ => {}
-        }
-    }
-    info
-}
-
-/// "limpar-downloads.sh" → "Limpar downloads".
-fn title_from_file_name(name: &str) -> String {
-    let stem = name
-        .rsplit_once('.')
-        .map(|(s, _)| s)
-        .filter(|s| !s.is_empty())
-        .unwrap_or(name);
-    let spaced = stem.replace(['-', '_'], " ");
-    let mut c = spaced.chars();
-    c.next()
-        .map(|f| f.to_uppercase().chain(c).collect())
-        .unwrap_or_default()
-}
-
-fn is_executable(meta: &fs::Metadata) -> bool {
-    meta.is_file() && meta.permissions().mode() & 0o111 != 0
-}
-
-fn read_head(path: &Path) -> String {
-    let mut buf = vec![0u8; 4096];
-    let n = fs::File::open(path)
-        .and_then(|mut f| f.read(&mut buf))
-        .unwrap_or(0);
-    String::from_utf8_lossy(&buf[..n]).into_owned()
-}
-
-/// The script's real file, if it lives directly inside `dir` (a symlink
-/// counts only when it resolves inside the folder).
-fn resolve_inside(dir: &Path, path: &Path) -> Option<PathBuf> {
-    let dir = dir.canonicalize().ok()?;
-    let target = path.canonicalize().ok()?;
-    (target.parent() == Some(dir.as_path())).then_some(target)
-}
-
-pub fn list_in(dir: &Path) -> Vec<ScriptInfo> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut scripts: Vec<ScriptInfo> = entries
-        .filter_map(Result::ok)
-        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
-        .filter(|e| {
-            resolve_inside(dir, &e.path()).is_some_and(|t| fs::metadata(t).is_ok_and(|m| is_executable(&m)))
-        })
-        .map(|e| {
-            let path = e.path();
-            parse_metadata(
-                &e.file_name().to_string_lossy(),
-                &path.to_string_lossy(),
-                &read_head(&path),
-            )
-        })
-        .collect();
-    scripts.sort_by_key(|s| s.title.to_lowercase());
-    scripts
 }
 
 fn truncate_output(mut bytes: Vec<u8>) -> String {
@@ -212,10 +47,6 @@ fn truncate_output(mut bytes: Vec<u8>) -> String {
     }
     s
 }
-
-/// How long to keep reading after the script itself is gone: anything it
-/// left running in the background may hold the pipes open forever.
-const DRAIN_GRACE: Duration = Duration::from_millis(300);
 
 /// Captured output of one pipe, filled by a reader thread.
 #[derive(Default)]
@@ -353,85 +184,11 @@ pub fn run_in(
     })
 }
 
-#[tauri::command]
-pub async fn list_scripts() -> Result<Vec<ScriptInfo>, String> {
-    let dir = scripts_dir().ok_or("Não foi possível localizar a pasta de configuração.")?;
-    tauri::async_runtime::spawn_blocking(move || {
-        ensure_dir(&dir).map_err(|e| e.to_string())?;
-        Ok(list_in(&dir))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-pub async fn run_script(path: String, argument: Option<String>) -> Result<ScriptOutput, String> {
-    let dir = scripts_dir().ok_or("Não foi possível localizar a pasta de configuração.")?;
-    tauri::async_runtime::spawn_blocking(move || run_in(&dir, &path, argument.as_deref(), TIMEOUT))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-pub fn open_scripts_folder() -> Result<String, String> {
-    let dir = scripts_dir().ok_or("Não foi possível localizar a pasta de configuração.")?;
-    ensure_dir(&dir).map_err(|e| e.to_string())?;
-    let mut child = Command::new("xdg-open")
-        .arg(&dir)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    // Reap it so it doesn't linger as a zombie.
-    std::thread::spawn(move || child.wait());
-    Ok(dir.to_string_lossy().into_owned())
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::folder::list_in;
+    use super::super::test_support::{tmp_dir, write_script};
     use super::*;
-
-    fn tmp_dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("corely-scripts-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&d);
-        fs::create_dir_all(&d).unwrap();
-        d
-    }
-
-    fn write_script(dir: &Path, name: &str, body: &str, mode: u32) -> PathBuf {
-        let p = dir.join(name);
-        fs::write(&p, body).unwrap();
-        fs::set_permissions(&p, fs::Permissions::from_mode(mode)).unwrap();
-        p
-    }
-
-    #[test]
-    fn parses_metadata_with_defaults() {
-        let head = "#!/bin/bash\n# @corely.title Limpar\n# @corely.icon 🧹\n# @corely.mode copy\n# @corely.argument pasta\n// @corely.description Faz coisas\n";
-        let s = parse_metadata("limpar.sh", "/x/limpar.sh", head);
-        assert_eq!(s.title, "Limpar");
-        assert_eq!(s.icon.as_deref(), Some("🧹"));
-        assert_eq!(s.mode, Mode::Copy);
-        assert_eq!(s.argument.as_deref(), Some("pasta"));
-        assert_eq!(s.description.as_deref(), Some("Faz coisas"));
-
-        let bare = parse_metadata("limpar-downloads_velhos.py", "/x", "print(1)");
-        assert_eq!(bare.title, "Limpar downloads velhos");
-        assert_eq!(bare.mode, Mode::Silent);
-        assert_eq!(bare.argument, None);
-        assert_eq!(parse_metadata(".sh", "/x", "").title, ".sh");
-    }
-
-    #[test]
-    fn lists_only_visible_executables_sorted() {
-        let d = tmp_dir("list");
-        write_script(&d, "b.sh", "# @corely.title Beta\n", 0o755);
-        write_script(&d, "a.sh", "# @corely.title alfa\n", 0o755);
-        write_script(&d, "notes.txt", "# @corely.title Texto\n", 0o644);
-        write_script(&d, ".hidden.sh", "", 0o755);
-        fs::create_dir(d.join("subdir")).unwrap();
-        let titles: Vec<String> = list_in(&d).into_iter().map(|s| s.title).collect();
-        assert_eq!(titles, vec!["alfa", "Beta"]);
-        let _ = fs::remove_dir_all(d);
-    }
 
     #[test]
     fn runs_with_argument_and_captures_output() {
@@ -548,16 +305,6 @@ mod tests {
     }
 
     #[test]
-    fn metadata_only_from_comments() {
-        let s = parse_metadata(
-            "x.sh",
-            "/x",
-            "#!/bin/sh\necho '@corely.title Falso'\n# @corely.title Certo\n",
-        );
-        assert_eq!(s.title, "Certo");
-    }
-
-    #[test]
     fn caps_huge_output() {
         let d = tmp_dir("huge");
         let p = write_script(
@@ -570,17 +317,5 @@ mod tests {
         assert!(out.stdout.len() < MAX_OUTPUT_BYTES + 100);
         assert!(out.stdout.ends_with("(saída truncada)"));
         let _ = fs::remove_dir_all(d);
-    }
-
-    #[test]
-    fn seeds_example_script_once() {
-        let d = tmp_dir("seed").join("scripts");
-        ensure_dir(&d).unwrap();
-        let listed = list_in(&d);
-        assert_eq!(listed.len(), 1);
-        assert_eq!(listed[0].title, "Olá do Corely");
-        assert_eq!(listed[0].mode, Mode::Output);
-        let out = run_in(&d, &listed[0].path, Some("Ana"), TIMEOUT).unwrap();
-        assert!(out.stdout.starts_with("Olá, Ana!"), "{out:?}");
     }
 }

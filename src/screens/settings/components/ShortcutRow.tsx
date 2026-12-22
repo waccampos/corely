@@ -28,6 +28,14 @@ export function ShortcutRow({
     };
   }, [editing]);
 
+  // Capturing is over: the button takes the focus back from the field.
+  const button = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editing && document.activeElement === document.body) button.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+
   const handleKeyDown = async (e: React.KeyboardEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -57,6 +65,7 @@ export function ShortcutRow({
           <div
             ref={ref}
             tabIndex={0}
+            data-key-capture
             role="textbox"
             aria-label={`Novo atalho para ${action}`}
             onKeyDown={handleKeyDown}
@@ -74,6 +83,7 @@ export function ShortcutRow({
           </div>
         ) : (
           <button
+            ref={button}
             onClick={() => {
               setError(null);
               setEditing(true);

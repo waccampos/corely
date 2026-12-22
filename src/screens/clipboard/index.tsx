@@ -1,5 +1,9 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { ClipboardIcon, Copy, Trash2 } from "@/icons";
+import { UndoBar } from "@/components/UndoBar";
+import { KeyHints } from "@/components/KeyHints";
+import { useFocusNavigation } from "@/hooks/useFocusNavigation";
+import { useListNavigation } from "@/hooks/useListNavigation";
 import { SearchBar } from "@/components/SearchBar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -13,18 +17,14 @@ import { TYPE_STYLES, relativeTime } from "./lib.clipboard";
 
 export function ClipboardScreen() {
   const [items, setItems] = useState<ClipItem[]>([]);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [, setTick] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const selectedRef = useRef<HTMLDivElement>(null);
 
   const { copyText, copied } = useCopy();
 
   const loadHistory = useCallback(async () => {
     const data = await api.getClipboardHistory();
     setItems(data);
-    setSelectedId((prev) => prev ?? data[0]?.id ?? null);
   }, []);
 
   useEffect(() => {
@@ -43,19 +43,35 @@ export function ClipboardScreen() {
     [query, items],
   );
 
-  const sel = filtered.find((i) => i.id === selectedId) ?? filtered[0] ?? null;
+  const nav = useListNavigation({
+    items: filtered,
+    getId: (i) => String(i.id),
+    query,
+    setQuery,
+    // Marking opens the preview: it can't follow a mouse just passing by.
+    hover: false,
+    onEnter: (item) => pasteNow(item.content),
+    onRight: () => copyRef.current?.focus(),
+    onDelete: (item) => remove(item.id),
+  });
+  const sel = nav.selected;
+
+  const copyRef = useRef<HTMLButtonElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const { panelProps } = useFocusNavigation({
+    scroll: textRef,
+    onLeft: nav.focusHome,
+    onEscape: nav.focusHome,
+  });
 
   /** Last removed item, offered back with "Desfazer" for a few seconds. */
   const [undo, setUndo] = useExpiringState<{ item: ClipItem; index: number }>(6000);
 
   async function remove(id: number) {
-    const idx = filtered.findIndex((i) => i.id === id);
-    const next = filtered[idx + 1] ?? filtered[idx - 1] ?? null;
     const item = items.find((i) => i.id === id);
     const index = items.findIndex((i) => i.id === id);
     await api.deleteClipboardItem(id);
     setItems((prev) => prev.filter((i) => i.id !== id));
-    if (next) setSelectedId(next.id);
     if (item) setUndo({ item, index });
   }
 
@@ -63,8 +79,8 @@ export function ClipboardScreen() {
     if (!undo) return;
     await api.restoreClipboardItem(undo.item, undo.index);
     setUndo(null);
-    setSelectedId(undo.item.id);
-    loadHistory();
+    await loadHistory();
+    nav.select(String(undo.item.id));
   }
 
   /** Copies, closes Corely and pastes into the app that was in front. */
@@ -77,58 +93,19 @@ export function ClipboardScreen() {
     }
   }
 
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    selectedRef.current?.scrollIntoView({ block: "nearest" });
-  }, [selectedId]);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        const idx = filtered.findIndex((i) => i.id === sel?.id);
-        const next = filtered[idx + 1];
-        if (next) setSelectedId(next.id);
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        const idx = filtered.findIndex((i) => i.id === sel?.id);
-        const prev = filtered[idx - 1];
-        if (prev) setSelectedId(prev.id);
-      } else if (e.key === "Enter" && sel) {
-        pasteNow(sel.content);
-      } else if (e.key === "Delete" && sel) {
-        // Only Delete removes (Backspace is for editing the search).
-        e.preventDefault();
-        remove(sel.id);
-      }
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-    // `remove` and `pasteNow` are recreated every render from these same values.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtered, sel, query]);
-
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
-      <SearchBar ref={inputRef} value={query} onValueChange={setQuery} placeholder="Buscar no histórico...">
+      <SearchBar
+        {...nav.homeProps}
+        value={query}
+        onValueChange={setQuery}
+        placeholder="Buscar no histórico..."
+      >
         <span className="text-[10px] text-zinc-600 font-mono">
           {filtered.length} {filtered.length === 1 ? "item" : "itens"}
         </span>
       </SearchBar>
-      {undo && (
-        <div
-          role="status"
-          className="flex items-center gap-3 px-4 py-1.5 text-xs bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800"
-        >
-          <span className="text-zinc-500 truncate flex-1">Item removido do histórico.</span>
-          <button onClick={restore} className="font-semibold text-[var(--accent-color)] hover:underline">
-            Desfazer
-          </button>
-        </div>
-      )}
+      {undo && <UndoBar message="Item removido do histórico." onUndo={restore} />}
 
       <div className="flex flex-1 overflow-hidden">
         {/* List */}
@@ -142,10 +119,10 @@ export function ClipboardScreen() {
             filtered.map((item) => (
               <div
                 key={item.id}
-                ref={item.id === sel?.id ? selectedRef : null}
+                {...nav.rowProps(item)}
                 onClick={() => {
-                  setSelectedId(item.id);
-                  inputRef.current?.focus();
+                  nav.select(String(item.id));
+                  nav.focusHome();
                 }}
                 className={cn(
                   "px-3 py-2.5 cursor-pointer border-b border-zinc-200/60 dark:border-zinc-800/60 border-l-2 transition-all duration-75",
@@ -180,7 +157,7 @@ export function ClipboardScreen() {
         </div>
 
         {/* Preview */}
-        <div className="flex-1 p-4 flex flex-col gap-3 min-w-0">
+        <div {...panelProps} data-nav-row className="flex-1 p-4 flex flex-col gap-3 min-w-0">
           {sel ? (
             <>
               <div className="flex items-center gap-2">
@@ -197,6 +174,8 @@ export function ClipboardScreen() {
                 <Button
                   variant="ghost"
                   size="icon"
+                  data-nav-order={1}
+                  aria-label="Remover do histórico"
                   onClick={() => remove(sel.id)}
                   className="text-zinc-500 hover:text-red-400 hover:bg-red-400/10"
                 >
@@ -204,12 +183,17 @@ export function ClipboardScreen() {
                 </Button>
               </div>
 
-              <div className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 font-mono text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed overflow-y-auto whitespace-pre-wrap break-words bg-zinc-50 dark:bg-zinc-900/80">
+              <div
+                ref={textRef}
+                aria-label="Texto copiado"
+                className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 font-mono text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed overflow-y-auto whitespace-pre-wrap break-words bg-zinc-50 dark:bg-zinc-900/80"
+              >
                 {sel.content}
               </div>
 
               <div className="flex gap-2">
                 <Button
+                  ref={copyRef}
                   variant="outline"
                   className="flex-1 text-xs h-8 px-4 gap-2 rounded-md text-zinc-700 dark:text-zinc-200"
                   onClick={() => copyText(sel.content)}
@@ -233,6 +217,15 @@ export function ClipboardScreen() {
           )}
         </div>
       </div>
+      <KeyHints
+        keys={[
+          ["↑↓", "navegar"],
+          ["↵", "colar"],
+          ["→", "ver e copiar"],
+          ["Del", "remover"],
+          ["Esc", query ? "limpar" : "voltar"],
+        ]}
+      />
     </div>
   );
 }

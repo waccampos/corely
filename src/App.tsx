@@ -1,6 +1,8 @@
 import { useCallback, useEffect } from "react";
 import { autoHideSuspended } from "@/lib/autoHide";
 import { noteUserActivity } from "@/screens/scripts/lib.scripts";
+import { useKeyboardGuards } from "@/hooks/useKeyboardGuards";
+import { hasUnsavedWork } from "@/hooks/useUnsavedWork";
 import { useTauriEvent } from "@/hooks/useTauriEvent";
 import { hideWindow } from "@/lib/api";
 import type { Screen } from "@/context/AppContext";
@@ -42,6 +44,7 @@ const SCREENS: Record<Screen, React.FC> = {
 
 function AppShell() {
   const { theme, transparency, transparencyAmount, closeOnBlur, screen, setScreen } = useApp();
+  useKeyboardGuards();
 
   // Global "Histórico do Clipboard" shortcut (and others) ask for a screen.
   const navigate = useCallback(
@@ -52,19 +55,26 @@ function AppShell() {
   );
   useTauriEvent("corely://navigate", navigate);
 
+  // The main shortcut always starts at the launcher, unless something is
+  // half-written: then it brings that screen back.
+  const startOver = useCallback(() => {
+    if (!hasUnsavedWork()) setScreen("launcher");
+  }, [setScreen]);
+  useTauriEvent("corely://opened", startOver);
+
   // A slow script finishing after the user moved on must not hide Corely.
   useEffect(() => noteUserActivity(), [screen]);
 
-  // The window keeps its screen when it regains focus: going back to the
-  // launcher every time threw away unsaved work (snippet edits, JSON input).
+  // Just regaining focus (tray, a dialog that closed) keeps the screen.
 
   useEffect(() => {
     if (screen === "launcher") return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setScreen("launcher");
+      if (e.key === "Escape" && !e.defaultPrevented) setScreen("launcher");
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
+    // On the window: the screen itself goes back one level first.
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
   }, [screen, setScreen]);
 
   useEffect(() => {

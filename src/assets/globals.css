@@ -40,11 +40,14 @@
   --sidebar-ring: oklch(0.708 0 0);
 
   /* Corely */
+  --focus-ring: #3b82f6;
+  --ring-gap: #fafafa;
   --neon: #00e676;
   --neon-foreground: #000000;
 }
 
 .dark {
+  --ring-gap: #09090b;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -151,8 +154,22 @@
   .dark ::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.1);
   }
-  input {
+  /* Text fields show the cursor and a border; everything else, this ring. */
+  input:not([type="range"], [type="color"], [type="checkbox"]) {
     outline: none;
+  }
+  [data-nav-panel] :is(button, a, input[type="range"], [data-nav-scroll], [tabindex="0"]):focus,
+  .nav-focus-within:focus-within {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  [data-nav-panel] :is([data-nav-scroll], [tabindex="0"]):focus {
+    outline-offset: -2px;
+  }
+  /* The button that Enter presses, chosen with ← and →. */
+  [data-marked="true"] {
+    outline: 2px solid var(--accent-color);
+    outline-offset: -1px;
   }
   input::placeholder {
     opacity: 0.4;

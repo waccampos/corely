@@ -28,7 +28,7 @@ export function AppearanceSection() {
       {/* Tema */}
       <div className="mb-5">
         <SectionLabel className="text-zinc-600 mb-2.5">Tema</SectionLabel>
-        <div className="flex gap-2">
+        <div data-nav-row className="flex gap-2">
           {[
             { id: "dark" as const, label: "Escuro", icon: <Moon size={14} /> },
             { id: "light" as const, label: "Claro", icon: <Sun size={14} /> },
@@ -52,7 +52,7 @@ export function AppearanceSection() {
       {/* Cor de destaque */}
       <div className="mb-5">
         <SectionLabel className="text-zinc-600 mb-2.5">Cor de destaque</SectionLabel>
-        <div className="flex gap-2 items-center flex-wrap">
+        <div data-nav-row className="flex gap-2 items-center flex-wrap">
           {ACCENT_PRESETS.map((p) => {
             const color = theme === "dark" ? p.dark : p.light;
             // The saved choice may be the other theme's variant.
@@ -65,8 +65,8 @@ export function AppearanceSection() {
                 className="w-7 h-7 rounded-full flex items-center justify-center transition-transform duration-100 cursor-pointer"
                 style={{
                   background: color,
-                  outline: isActive ? `2.5px solid ${color}` : "2.5px solid transparent",
-                  outlineOffset: 3,
+                  // Not `outline`: that one shows where the focus is.
+                  boxShadow: isActive ? `0 0 0 2px var(--ring-gap), 0 0 0 4px ${color}` : undefined,
                   transform: isActive ? "scale(1.15)" : "scale(1)",
                 }}
               >
@@ -75,12 +75,13 @@ export function AppearanceSection() {
             );
           })}
           <label
-            className="relative w-7 h-7 rounded-full cursor-pointer overflow-hidden"
+            className="nav-focus-within relative w-7 h-7 rounded-full cursor-pointer overflow-hidden"
             title="Personalizada"
             style={{ background: "conic-gradient(red,orange,yellow,green,cyan,blue,violet,red)" }}
           >
             <input
               type="color"
+              aria-label="Cor personalizada"
               value={accentChoice}
               onClick={suspendAutoHide}
               onChange={(e) => setAccent(e.target.value)}

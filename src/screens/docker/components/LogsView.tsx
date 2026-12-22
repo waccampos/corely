@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { containerLogs } from "@/lib/api";
 import type { Container } from "@/types/backend";
 import { useCopy } from "@/hooks/useCopy";
+import { useFocusNavigation } from "@/hooks/useFocusNavigation";
+import { KeyHints } from "@/components/KeyHints";
 import { GhostButton } from "@/components/ui/field";
 import { RotateCcw } from "@/icons";
 
@@ -15,7 +17,7 @@ export function LogsView({ container, onBack }: LogsViewProps) {
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const { copied, copyText } = useCopy();
-  const end = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement>(null);
   const reload = useCallback(() => setTick((n) => n + 1), []);
 
   useEffect(() => {
@@ -35,25 +37,18 @@ export function LogsView({ container, onBack }: LogsViewProps) {
   }, [container.id, tick]);
 
   // The newest lines are at the bottom.
-  useEffect(() => end.current?.scrollIntoView?.(), [logs]);
-
-  // Esc goes back to the list. Captured, or the app would leave the screen.
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      onBack();
-    };
-    window.addEventListener("keydown", handler, true);
-    return () => window.removeEventListener("keydown", handler, true);
-  }, [onBack]);
+    if (area.current) area.current.scrollTop = area.current.scrollHeight;
+  }, [logs]);
+
+  useEffect(() => area.current?.focus(), []);
+
+  const { panelProps } = useFocusNavigation({ primary: true, scroll: area, onEscape: onBack });
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div {...panelProps} data-nav-row className="flex flex-1 flex-col overflow-hidden">
       <div className="flex items-center gap-2 p-3 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
-        <GhostButton autoFocus onClick={onBack}>
-          ← Voltar
-        </GhostButton>
+        <GhostButton onClick={onBack}>← Voltar</GhostButton>
         <span className="flex-1 text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate">
           Logs de {container.name}
         </span>
@@ -69,15 +64,26 @@ export function LogsView({ container, onBack }: LogsViewProps) {
           {error}
         </div>
       )}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div
+        ref={area}
+        tabIndex={0}
+        data-nav-order={-1}
+        aria-label="Texto dos logs"
+        className="flex-1 overflow-y-auto p-4"
+      >
         <pre className="font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-all text-zinc-700 dark:text-zinc-300 select-text">
           {logs === null ? (error ? "" : "Carregando…") : logs || "Este container ainda não escreveu nada."}
         </pre>
-        <div ref={end} />
       </div>
-      <div className="h-9 border-t border-zinc-200 dark:border-zinc-800 flex items-center px-4 shrink-0 text-[10px] text-zinc-600">
-        Últimas 500 linhas · Esc volta para a lista
-      </div>
+      <KeyHints
+        keys={[
+          ["↑↓", "rolar"],
+          ["→", "botões"],
+          ["Esc", "voltar para a lista"],
+        ]}
+      >
+        Últimas 500 linhas
+      </KeyHints>
     </div>
   );
 }

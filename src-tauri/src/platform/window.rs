@@ -45,15 +45,20 @@ fn hidden_just_now() -> bool {
 
 /// Shortcut behaviour: close when the launcher is open, otherwise show it.
 /// Only visibility counts: the shortcut itself makes it lose focus.
-pub fn toggle<R: Runtime>(handle: &AppHandle<R>) {
+/// Returns whether it was opened.
+pub fn toggle<R: Runtime>(handle: &AppHandle<R>) -> bool {
     let visible = handle
         .get_webview_window("main")
         .is_some_and(|w| w.is_visible().unwrap_or(false));
     if visible {
         hide(handle);
-    } else if !hidden_just_now() {
-        show(handle);
+        return false;
     }
+    if hidden_just_now() {
+        return false;
+    }
+    show(handle);
+    true
 }
 
 /// Top-left that centers a `size` window on `monitor`.

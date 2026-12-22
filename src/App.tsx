@@ -13,6 +13,7 @@ import { SnippetsScreen } from "@/screens/snippets";
 import { ProcessesScreen } from "@/screens/processes";
 import { EmojiScreen } from "@/screens/emoji";
 import { ScriptsScreen } from "@/screens/scripts";
+import { WindowsScreen } from "@/screens/windows";
 
 const SCREENS: Record<Screen, React.FC> = {
   launcher:      LauncherScreen,
@@ -25,6 +26,7 @@ const SCREENS: Record<Screen, React.FC> = {
   processes:     ProcessesScreen,
   emoji:         EmojiScreen,
   scripts:       ScriptsScreen,
+  windows:       WindowsScreen,
   settings:      SettingsScreen,
 };
 

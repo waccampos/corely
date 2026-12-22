@@ -21,6 +21,7 @@ pub fn run() {
             core::scripts::list_scripts,
             core::scripts::run_script,
             core::scripts::open_scripts_folder,
+            core::wm::window_action,
             core::shortcuts::get_shortcuts,
             core::shortcuts::save_shortcut,
             core::shortcuts::reset_shortcuts,

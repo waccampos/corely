@@ -5,6 +5,7 @@ import { useSnippetActions } from "@/screens/snippets/useSnippetActions";
 import { useProcessActions } from "@/screens/processes/useProcessActions";
 import { useEmojiActions } from "@/screens/emoji/useEmojiActions";
 import { useScriptActions } from "@/screens/scripts/useScriptActions";
+import { useWindowActions } from "@/screens/windows/useWindowActions";
 import type { ActionGroup } from "./actions";
 
 /**
@@ -28,6 +29,7 @@ export function useExtensionActions(query: string): ExtensionActions {
   const processes = useProcessActions(query, enabled("processes"));
   const emoji = useEmojiActions(query, enabled("emoji"));
   const scripts = useScriptActions(query, enabled("scripts"));
+  const windows = useWindowActions(query, enabled("windows"));
 
   return useMemo(() => {
     const providers: [string, ActionGroup[]][] = [
@@ -37,10 +39,11 @@ export function useExtensionActions(query: string): ExtensionActions {
       ["snippets", snippets],
       ["emoji", emoji],
       ["scripts", scripts],
+      ["windows", windows],
       ["quicklinks", quicklinks],
     ];
     const groups = providers.filter(([screen]) => enabled(screen)).flatMap(([, g]) => g);
     const at = (pos: ActionGroup["position"]) => groups.filter((g) => g.position === pos && g.items.length > 0);
     return { top: at("top"), auto: at("auto"), bottom: at("bottom") };
-  }, [exts, quicklinks, snippets, processes, emoji, scripts]);
+  }, [exts, quicklinks, snippets, processes, emoji, scripts, windows]);
 }

@@ -13,6 +13,7 @@ export type Screen =
   | "processes"
   | "emoji"
   | "scripts"
+  | "windows"
   | "settings";
 export type Theme = "dark" | "light";
 

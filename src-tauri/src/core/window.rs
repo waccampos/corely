@@ -18,6 +18,8 @@ pub fn init(app: &App) -> Result<()> {
 }
 
 pub fn show<R: Runtime>(handle: &AppHandle<R>) {
+    // Before we take focus: the window-manager actions act on this one.
+    crate::core::wm::remember_active_window();
     let inner = handle.clone();
     let result = handle.run_on_main_thread(move || {
         let Some(win) = inner.get_webview_window("main") else {

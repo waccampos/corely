@@ -14,8 +14,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::math;
-use super::text::{fold, format_number};
+use super::text::format_number;
 use super::{CalcResult, Kind};
+use crate::core::text::fold;
 
 /// Rates younger than this count as current: no request is made.
 pub const FRESH_TTL_SECS: i64 = 10 * 60;

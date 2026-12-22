@@ -202,8 +202,7 @@ pub async fn paste_text(app: AppHandle, text: String) -> Result<(), String> {
     crate::core::window::hide(&app);
     #[cfg(target_os = "linux")]
     {
-        let wayland = std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland"));
-        if !wayland {
+        if !crate::core::x11::is_wayland_session() {
             tauri::async_runtime::spawn_blocking(|| {
                 // Let the previous window take focus back first.
                 thread::sleep(Duration::from_millis(180));
@@ -246,30 +245,20 @@ fn send_ctrl_v() -> Option<()> {
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, KEY_PRESS_EVENT, KEY_RELEASE_EVENT};
     use x11rb::protocol::xtest::ConnectionExt as _;
-    use x11rb::rust_connection::RustConnection;
+
+    use crate::core::x11::{cardinals, connect, intern, sync};
 
     const XK_CONTROL_L: u32 = 0xffe3;
     const XK_SHIFT_L: u32 = 0xffe1;
     const XK_V: u32 = 0x0076;
-    let (conn, screen) = RustConnection::connect(None).ok()?;
+    let (conn, screen) = connect().ok()?;
     let setup = conn.setup();
-    let root = setup.roots[screen].root;
+    let root = screen.root;
 
     // The window that got focus back is the one receiving the paste.
     let terminal = (|| {
-        let active = conn
-            .intern_atom(false, b"_NET_ACTIVE_WINDOW")
-            .ok()?
-            .reply()
-            .ok()?
-            .atom;
-        let win = conn
-            .get_property(false, root, active, AtomEnum::WINDOW, 0, 1)
-            .ok()?
-            .reply()
-            .ok()?
-            .value32()?
-            .next()?;
+        let active = intern(&conn, b"_NET_ACTIVE_WINDOW").ok()?;
+        let win = *cardinals(&conn, root, active, AtomEnum::WINDOW, 1).first()?;
         let class = conn
             .get_property(false, win, AtomEnum::WM_CLASS, AtomEnum::STRING, 0, 256)
             .ok()?
@@ -308,9 +297,7 @@ fn send_ctrl_v() -> Option<()> {
         conn.xtest_fake_input(KEY_RELEASE_EVENT, key, x11rb::CURRENT_TIME, root, 0, 0, 0)
             .ok()?;
     }
-    conn.flush().ok()?;
-    conn.get_input_focus().ok()?.reply().ok()?;
-    Some(())
+    sync(&conn).ok()
 }
 
 /// Current clipboard text (empty when it holds no text), for snippet placeholders.

@@ -10,11 +10,11 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .manage(core::calculator::currency::CurrencyState::default())
         .invoke_handler(tauri::generate_handler![
-            core::orchestrator::get_items,
-            core::orchestrator::launch_app,
-            core::orchestrator::search_files,
-            core::orchestrator::open_path,
-            core::commands::hide_window,
+            core::launcher::get_items,
+            core::launcher::launch_app,
+            core::launcher::search_files,
+            core::launcher::open_path,
+            core::window::hide_window,
             core::calculator::calculate,
             core::processes::find_processes,
             core::processes::top_processes,

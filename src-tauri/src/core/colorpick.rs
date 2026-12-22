@@ -20,19 +20,18 @@ fn pick_x11() -> Result<Option<String>, String> {
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::*;
     use x11rb::protocol::Event;
-    use x11rb::rust_connection::RustConnection;
 
-    let err = |e: &dyn std::fmt::Display| format!("Erro do X11: {e}");
-    let (conn, screen_num) = RustConnection::connect(None).map_err(|e| err(&e))?;
-    let screen = conn.setup().roots[screen_num].clone();
+    use crate::core::x11::{connect, err};
+
+    let (conn, screen) = connect()?;
     let root = screen.root;
 
     // Crosshair from the standard cursor font (glyph 34).
-    let font = conn.generate_id().map_err(|e| err(&e))?;
-    conn.open_font(font, b"cursor").map_err(|e| err(&e))?;
-    let cursor = conn.generate_id().map_err(|e| err(&e))?;
+    let font = conn.generate_id().map_err(err)?;
+    conn.open_font(font, b"cursor").map_err(err)?;
+    let cursor = conn.generate_id().map_err(err)?;
     conn.create_glyph_cursor(cursor, font, font, 34, 35, 0, 0, 0, 0xffff, 0xffff, 0xffff)
-        .map_err(|e| err(&e))?;
+        .map_err(err)?;
 
     // The launcher is still unmapping: retry the grab briefly.
     let mut grabbed = false;
@@ -48,9 +47,9 @@ fn pick_x11() -> Result<Option<String>, String> {
                 cursor,
                 x11rb::CURRENT_TIME,
             )
-            .map_err(|e| err(&e))?
+            .map_err(err)?
             .reply()
-            .map_err(|e| err(&e))?;
+            .map_err(err)?;
         if reply.status == GrabStatus::SUCCESS {
             grabbed = true;
             break;
@@ -61,12 +60,12 @@ fn pick_x11() -> Result<Option<String>, String> {
         return Err("Não foi possível capturar o mouse para escolher a cor.".into());
     }
     let _ = conn.grab_keyboard(false, root, x11rb::CURRENT_TIME, GrabMode::ASYNC, GrabMode::ASYNC);
-    conn.flush().map_err(|e| err(&e))?;
+    conn.flush().map_err(err)?;
 
     let deadline = Instant::now() + Duration::from_secs(30);
     let mut point = None;
     while Instant::now() < deadline {
-        match conn.poll_for_event().map_err(|e| err(&e))? {
+        match conn.poll_for_event().map_err(err)? {
             Some(Event::ButtonPress(e)) => {
                 point = Some((e.root_x, e.root_y));
                 break;
@@ -80,14 +79,14 @@ fn pick_x11() -> Result<Option<String>, String> {
     let _ = conn.ungrab_keyboard(x11rb::CURRENT_TIME);
     let _ = conn.free_cursor(cursor);
     let _ = conn.close_font(font);
-    conn.flush().map_err(|e| err(&e))?;
+    conn.flush().map_err(err)?;
 
     let Some((x, y)) = point else { return Ok(None) };
     let img = conn
         .get_image(ImageFormat::Z_PIXMAP, root, x, y, 1, 1, !0)
-        .map_err(|e| err(&e))?
+        .map_err(err)?
         .reply()
-        .map_err(|e| err(&e))?;
+        .map_err(err)?;
     let msb = conn.setup().image_byte_order == ImageOrder::MSB_FIRST;
     pixel_to_hex(&img.data, msb)
         .map(Some)
@@ -99,7 +98,7 @@ fn pick_x11() -> Result<Option<String>, String> {
 pub async fn pick_screen_color(app: AppHandle) -> Result<Option<String>, String> {
     #[cfg(target_os = "linux")]
     {
-        if std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland")) {
+        if crate::core::x11::is_wayland_session() {
             return Err("A captura de cor da tela só funciona em sessões X11.".into());
         }
         let hide = app.clone();

@@ -7,8 +7,9 @@
 
 use chrono::{Datelike, Duration, Months, NaiveDate, Weekday};
 
-use super::text::{fold, plural, strip_any_prefix};
+use super::text::{plural, strip_any_prefix};
 use super::{CalcResult, Kind};
+use crate::core::text::fold;
 
 const WEEKDAYS_PT: [&str; 7] = [
     "segunda-feira",

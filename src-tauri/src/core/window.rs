@@ -1,8 +1,8 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{App, AppHandle, Manager, Result, Runtime, WebviewUrl, WebviewWindowBuilder};
+use tauri::{App, AppHandle, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 
-pub fn init(app: &App) -> Result<()> {
+pub fn init(app: &App) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("Corely")
         .transparent(true)
@@ -176,7 +176,7 @@ pub fn refocus<R: Runtime>(handle: &AppHandle<R>) {
                 if !visible || focused {
                     break;
                 }
-                force_focus_x11();
+                let _ = force_focus_x11();
                 if let Some(w) = handle2.get_webview_window("main") {
                     let _ = w.set_focus();
                 }
@@ -185,75 +185,33 @@ pub fn refocus<R: Runtime>(handle: &AppHandle<R>) {
     }
 }
 
+/// Asks the window manager to activate our window. Errors are ignored: on
+/// Wayland (no X11 connection) there is nothing to do.
 #[cfg(target_os = "linux")]
-fn force_focus_x11() {
-    let _ = focus_x11_inner();
+fn force_focus_x11() -> Result<(), String> {
+    use crate::core::x11::{cardinals, connect, intern, send, sync, SOURCE_PAGER};
+    use x11rb::protocol::xproto::AtomEnum;
+
+    let (conn, screen) = connect()?;
+    let root = screen.root;
+    let pid_atom = intern(&conn, b"_NET_WM_PID")?;
+    let active_atom = intern(&conn, b"_NET_ACTIVE_WINDOW")?;
+    let clients_atom = intern(&conn, b"_NET_CLIENT_LIST")?;
+
+    let our_pid = std::process::id();
+    let ours = cardinals(&conn, root, clients_atom, AtomEnum::WINDOW, 4096)
+        .into_iter()
+        .find(|&win| cardinals(&conn, win, pid_atom, AtomEnum::CARDINAL, 1).first() == Some(&our_pid));
+    if let Some(win) = ours {
+        send(&conn, root, win, active_atom, [SOURCE_PAGER, 0, 0, 0, 0])?;
+        sync(&conn)?;
+    }
+    Ok(())
 }
 
-#[cfg(target_os = "linux")]
-fn focus_x11_inner() -> Option<()> {
-    use x11rb::connection::Connection;
-    use x11rb::protocol::xproto::*;
-    use x11rb::rust_connection::RustConnection;
-
-    let our_pid = std::process::id() as u32;
-    let (conn, screen_num) = RustConnection::connect(None).ok()?;
-    let root = conn.setup().roots[screen_num].root;
-
-    let net_wm_pid = conn.intern_atom(false, b"_NET_WM_PID").ok()?.reply().ok()?.atom;
-    let net_active_window = conn
-        .intern_atom(false, b"_NET_ACTIVE_WINDOW")
-        .ok()?
-        .reply()
-        .ok()?
-        .atom;
-    let net_client_list = conn
-        .intern_atom(false, b"_NET_CLIENT_LIST")
-        .ok()?
-        .reply()
-        .ok()?
-        .atom;
-
-    let clients = conn
-        .get_property(false, root, net_client_list, AtomEnum::WINDOW, 0, 4096)
-        .ok()?
-        .reply()
-        .ok()?;
-
-    for xid in clients.value32()? {
-        let Ok(cookie) = conn.get_property(false, xid, net_wm_pid, AtomEnum::CARDINAL, 0, 1) else {
-            continue;
-        };
-        let Ok(prop) = cookie.reply() else { continue };
-        let Some(pid) = prop.value32().and_then(|mut it| it.next()) else {
-            continue;
-        };
-
-        if pid != our_pid {
-            continue;
-        }
-
-        let event = ClientMessageEvent {
-            response_type: CLIENT_MESSAGE_EVENT,
-            format: 32,
-            sequence: 0,
-            window: xid,
-            type_: net_active_window,
-            data: ClientMessageData::from([2u32, 0, 0, 0, 0]),
-        };
-        let _ = conn.send_event(
-            false,
-            root,
-            EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
-            event,
-        );
-        let _ = conn.flush();
-        // Wait for the server to process it before dropping the connection.
-        let _ = conn.get_input_focus().ok()?.reply();
-        return Some(());
-    }
-
-    None
+#[tauri::command]
+pub fn hide_window(app: AppHandle) {
+    hide(&app);
 }
 
 #[cfg(test)]

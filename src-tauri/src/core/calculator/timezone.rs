@@ -7,8 +7,9 @@
 use chrono::{DateTime, Datelike, FixedOffset, NaiveTime, Offset, TimeZone, Timelike};
 use chrono_tz::Tz;
 
-use super::text::{fold, strip_any_prefix};
+use super::text::strip_any_prefix;
 use super::{CalcResult, Kind};
+use crate::core::text::fold;
 
 /// Portuguese names, countries and abbreviations → (IANA zone, display name).
 const ALIASES: &[(&str, &str, &str)] = &[

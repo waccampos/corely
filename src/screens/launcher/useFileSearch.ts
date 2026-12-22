@@ -14,12 +14,19 @@ export function useFileSearch(query: string, enabled: boolean): LauncherItem[] {
       setResults([]);
       return;
     }
+    // Searches run in parallel: an older, slower one must not win.
+    let stale = false;
     const timer = setTimeout(() => {
       searchFiles(q)
-        .then(setResults)
+        .then((files) => {
+          if (!stale) setResults(files);
+        })
         .catch(() => {});
     }, SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
   }, [query, enabled]);
 
   return results;

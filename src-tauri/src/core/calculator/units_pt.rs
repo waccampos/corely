@@ -4,7 +4,7 @@
 //! to `5 kilometers em meters` on the way in, and `5000 meters` is turned
 //! back into `5000 metros` on the way out.
 
-use super::text::fold;
+use crate::core::text::fold;
 
 /// (pt singular, pt plural, en singular, en plural). The first row for an
 /// English unit is the one used when translating results back.

@@ -1,11 +1,13 @@
 pub mod calculator;
 pub mod clipboard;
 pub mod colorpick;
-pub mod commands;
-pub mod orchestrator;
+pub mod launcher;
 pub mod processes;
 pub mod scripts;
 pub mod shortcuts;
+pub mod text;
 pub mod tray;
 pub mod window;
 pub mod wm;
+#[cfg(target_os = "linux")]
+pub mod x11;

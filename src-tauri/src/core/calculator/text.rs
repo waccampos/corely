@@ -1,24 +1,5 @@
 //! Small text helpers shared by the calculator handlers.
 
-/// Lowercase and strip Portuguese accents, collapsing runs of whitespace:
-/// `"  Amanhã  +  2 Dias"` → `"amanha + 2 dias"`.
-pub fn fold(s: &str) -> String {
-    let lowered: String = s
-        .to_lowercase()
-        .chars()
-        .map(|c| match c {
-            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'í' | 'ì' | 'î' | 'ï' => 'i',
-            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
-            'ú' | 'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            c => c,
-        })
-        .collect();
-    lowered.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 /// Returns the rest of `s` after the first matching prefix.
 pub fn strip_any_prefix<'a>(s: &'a str, prefixes: &[&str]) -> Option<&'a str> {
     prefixes.iter().find_map(|p| s.strip_prefix(p))
@@ -59,12 +40,6 @@ pub fn plural(n: i64, singular: &str, plural: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn folds_accents_case_and_spaces() {
-        assert_eq!(fold("  Amanhã  +  2 Dias"), "amanha + 2 dias");
-        assert_eq!(fold("SÃO PAULO"), "sao paulo");
-    }
 
     #[test]
     fn formats_numbers_in_both_styles() {

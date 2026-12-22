@@ -9,6 +9,8 @@ use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 
+use crate::core::x11::{cardinals, connect, err, intern, is_wayland_session, send, sync, SOURCE_PAGER};
+
 use super::geometry::{
     client_request, grow, pick_monitor, shrink, target, usable_area, Action, Extents, Rect,
 };
@@ -16,14 +18,12 @@ use super::geometry::{
 /// The window that had focus right before the launcher was shown.
 static PREVIOUS: Mutex<Option<u32>> = Mutex::new(None);
 
-const SOURCE_PAGER: u32 = 2;
 const NET_WM_STATE_REMOVE: u32 = 0;
 const NET_WM_STATE_ADD: u32 = 1;
 
 /// Wayland sessions don't let one client move another's windows.
 pub fn unsupported_reason() -> Option<&'static str> {
-    let wayland = std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland"))
-        || std::env::var_os("WAYLAND_DISPLAY").is_some();
+    let wayland = is_wayland_session() || std::env::var_os("WAYLAND_DISPLAY").is_some();
     if wayland {
         Some("O gerenciamento de janelas só funciona em sessões X11; no Wayland o sistema não permite mover janelas de outros apps.")
     } else if std::env::var_os("DISPLAY").is_none() {
@@ -50,19 +50,6 @@ struct Atoms {
     type_dock: Atom,
 }
 
-fn intern(conn: &RustConnection, name: &[u8]) -> Result<Atom, String> {
-    Ok(conn
-        .intern_atom(false, name)
-        .map_err(err)?
-        .reply()
-        .map_err(err)?
-        .atom)
-}
-
-fn err(e: impl std::fmt::Display) -> String {
-    format!("Erro do X11: {e}")
-}
-
 impl Atoms {
     fn new(conn: &RustConnection) -> Result<Self, String> {
         Ok(Self {
@@ -84,14 +71,6 @@ impl Atoms {
     }
 }
 
-fn cardinals(conn: &RustConnection, win: Window, prop: Atom, ty: impl Into<Atom>, len: u32) -> Vec<u32> {
-    conn.get_property(false, win, prop, ty, 0, len)
-        .ok()
-        .and_then(|c| c.reply().ok())
-        .and_then(|r| r.value32().map(|v| v.collect()))
-        .unwrap_or_default()
-}
-
 enum Active {
     /// Another app's window: the target from now on.
     Other(u32),
@@ -104,8 +83,8 @@ enum Active {
 /// Called right before the launcher is shown.
 pub fn remember_active_window() {
     let active = (|| -> Option<Active> {
-        let (conn, screen) = RustConnection::connect(None).ok()?;
-        let root = conn.setup().roots[screen].root;
+        let (conn, screen) = connect().ok()?;
+        let root = screen.root;
         let atoms = Atoms::new(&conn).ok()?;
         let win = cardinals(&conn, root, atoms.active, AtomEnum::WINDOW, 1)
             .first()
@@ -145,7 +124,7 @@ pub fn check_target() -> Result<(), String> {
         .lock()
         .unwrap()
         .ok_or("Nenhuma janela para organizar: abra o launcher com outro app em foco.")?;
-    let (conn, _) = RustConnection::connect(None).map_err(err)?;
+    let (conn, _) = connect()?;
     let exists = conn.get_geometry(win).map_err(err)?.reply().is_ok();
     if exists {
         Ok(())
@@ -190,18 +169,6 @@ fn workareas(conn: &RustConnection, root: Window, atoms: &Atoms) -> Vec<Rect> {
         .nth(desktop as usize)
         .into_iter()
         .collect()
-}
-
-fn send(conn: &RustConnection, root: Window, win: Window, ty: Atom, data: [u32; 5]) -> Result<(), String> {
-    let event = ClientMessageEvent::new(32, win, ty, data);
-    conn.send_event(
-        false,
-        root,
-        EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
-        event,
-    )
-    .map_err(err)?;
-    Ok(())
 }
 
 /// Outer rectangle (frame included) in root coordinates.
@@ -249,8 +216,7 @@ pub fn apply(action: Action) -> Result<(), String> {
         .lock()
         .unwrap()
         .ok_or("Nenhuma janela para organizar: abra o launcher com outro app em foco.")?;
-    let (conn, screen_num) = RustConnection::connect(None).map_err(err)?;
-    let screen = conn.setup().roots[screen_num].clone();
+    let (conn, screen) = connect()?;
     let root = screen.root;
     let atoms = Atoms::new(&conn)?;
 
@@ -321,20 +287,10 @@ pub fn apply(action: Action) -> Result<(), String> {
     sync(&conn)
 }
 
-/// Round-trip to the server: makes sure every request sent so far was
-/// processed before the connection is dropped (otherwise X may discard
-/// them, which made actions fail ~40% of the time).
-fn sync(conn: &RustConnection) -> Result<(), String> {
-    conn.flush().map_err(err)?;
-    conn.get_input_focus().map_err(err)?.reply().map_err(err)?;
-    Ok(())
-}
-
 /// Monitor where the launcher should appear: the one holding the window
 /// that was focused before it, else the one under the mouse pointer.
 pub fn launcher_monitor() -> Option<Rect> {
-    let (conn, screen_num) = RustConnection::connect(None).ok()?;
-    let screen = conn.setup().roots[screen_num].clone();
+    let (conn, screen) = connect().ok()?;
     let root = screen.root;
     let mons = monitors(&conn, root, &screen);
     let prev = *PREVIOUS.lock().unwrap();
@@ -364,8 +320,7 @@ mod tests {
         if unsupported_reason().is_some() {
             return;
         }
-        let (conn, screen_num) = RustConnection::connect(None).unwrap();
-        let screen = conn.setup().roots[screen_num].clone();
+        let (conn, screen) = connect().unwrap();
         let win = conn.generate_id().unwrap();
         conn.create_window(
             x11rb::COPY_DEPTH_FROM_PARENT,

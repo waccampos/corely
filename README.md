@@ -27,6 +27,9 @@ O projeto existe porque o Raycast é exclusivo do macOS e o Linux não possui um
 - **Atalhos globais** — `Ctrl+\` abre e fecha o launcher e `Ctrl+Alt+V` abre o histórico do clipboard, de qualquer lugar (configuráveis).
 - **Bandeja do sistema** — vive em background na system tray; clique para reabrir.
 - **Aparência personalizável** — tema claro/escuro, cor de destaque com presets + picker livre, modo compacto, toggle de ícones e efeito de transparência (frosted glass).
+- **Timer e lembretes** — `timer 10m café` ou `lembrar amanhã às 9h pagar conta`; avisa por notificação, mesmo com a janela fechada.
+- **QR Code** — `qr https://…` gera o código no seu computador, para copiar como imagem ou salvar em PNG.
+- **Docker** — `docker api` inicia ou para containers; o painel mostra os logs e reinicia.
 - **Atalhos configuráveis** — todos os atalhos de teclado são editáveis e persistidos localmente.
 
 ---
@@ -106,6 +109,9 @@ corely/
     │   ├── processes/          # Busca e encerramento de processos
     │   ├── shortcuts/          # Atalhos globais (registro/persistência)
     │   ├── window_manager/     # Organização de janelas (X11)
+    │   ├── timers/             # Timers e lembretes
+    │   ├── docker/             # Containers: listar, controlar e ler logs
+    │   ├── qr_code.rs          # Geração de QR Code
     │   └── color_picker.rs     # Captura de cor da tela
     ├── platform/               # Janela do Corely, bandeja, X11 e monitores
     └── shared/                 # Utilitários comuns

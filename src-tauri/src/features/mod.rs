@@ -1,8 +1,11 @@
 pub mod answers;
 pub mod clipboard;
 pub mod color_picker;
+pub mod docker;
 pub mod launcher;
 pub mod processes;
+pub mod qr_code;
 pub mod scripts;
 pub mod shortcuts;
+pub mod timers;
 pub mod window_manager;

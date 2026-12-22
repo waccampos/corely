@@ -16,6 +16,9 @@ export type Screen =
   | "emoji"
   | "scripts"
   | "windows"
+  | "docker"
+  | "qrcode"
+  | "timers"
   | "settings";
 export type Theme = "dark" | "light";
 

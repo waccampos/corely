@@ -18,6 +18,9 @@ import { ProcessesScreen } from "@/screens/processes";
 import { EmojiScreen } from "@/screens/emoji";
 import { ScriptsScreen } from "@/screens/scripts";
 import { WindowsScreen } from "@/screens/windows";
+import { DockerScreen } from "@/screens/docker";
+import { QrCodeScreen } from "@/screens/qrcode";
+import { TimersScreen } from "@/screens/timers";
 
 const SCREENS: Record<Screen, React.FC> = {
   launcher: LauncherScreen,
@@ -31,6 +34,9 @@ const SCREENS: Record<Screen, React.FC> = {
   emoji: EmojiScreen,
   scripts: ScriptsScreen,
   windows: WindowsScreen,
+  docker: DockerScreen,
+  qrcode: QrCodeScreen,
+  timers: TimersScreen,
   settings: SettingsScreen,
 };
 

@@ -39,12 +39,22 @@ pub fn run() {
             features::clipboard::commands::restore_clipboard_item,
             features::clipboard::commands::paste_text,
             features::color_picker::pick_screen_color,
+            features::docker::commands::list_containers,
+            features::docker::commands::container_action,
+            features::docker::commands::container_logs,
+            features::qr_code::generate_qr,
+            features::qr_code::copy_qr,
+            features::qr_code::save_qr,
+            features::timers::commands::list_timers,
+            features::timers::commands::create_timer,
+            features::timers::commands::cancel_timer,
         ])
         .setup(|app| {
             platform::tray::init(app)?;
             platform::window::init(app)?;
             features::shortcuts::init(app)?;
             features::clipboard::start_monitor(app.handle().clone());
+            features::timers::start(app.handle().clone());
             features::answers::start_currency_refresh(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 window.on_window_event(|event| {

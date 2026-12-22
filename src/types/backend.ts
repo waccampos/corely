@@ -54,6 +54,31 @@ export interface ScriptOutput {
   timedOut: boolean;
 }
 
+export interface Timer {
+  id: number;
+  label: string;
+  /** Unix time in ms. */
+  dueAt: number;
+  /** Null for a reminder at a fixed time. */
+  durationMs: number | null;
+}
+
+export interface Container {
+  id: string;
+  name: string;
+  image: string;
+  /** "running", "exited", "paused", "created", "restarting"… */
+  state: string;
+  /** Set for a stopped container. */
+  exitCode: number | null;
+  /** Ports reachable from the host. */
+  ports: string[];
+  /** Compose project. */
+  project: string | null;
+}
+
+export type ContainerAction = "start" | "stop" | "restart" | "unpause";
+
 export interface Shortcut {
   action: string;
   keys: string[];

@@ -2,11 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   Answer,
   ClipItem,
+  Container,
+  ContainerAction,
   FindResult,
   ProcessInfo,
   ScriptInfo,
   ScriptOutput,
   Shortcut,
+  Timer,
   WindowAction,
 } from "@/types/backend";
 import type { LauncherItem } from "@/types/launcher";
@@ -47,6 +50,25 @@ export const listScripts = () => invoke<ScriptInfo[]>("list_scripts");
 export const runScript = (path: string, argument: string | null) =>
   invoke<ScriptOutput>("run_script", { path, argument });
 export const openScriptsFolder = () => invoke<string>("open_scripts_folder");
+
+// Timers and reminders
+export const listTimers = () => invoke<Timer[]>("list_timers");
+export const createTimer = (label: string, dueAt: number, durationMs: number | null) =>
+  invoke<Timer>("create_timer", { label, dueAt, durationMs });
+export const cancelTimer = (id: number) => invoke<void>("cancel_timer", { id });
+
+// Docker
+export const listContainers = () => invoke<Container[]>("list_containers");
+export const containerAction = (id: string, action: ContainerAction) =>
+  invoke<void>("container_action", { id, action });
+export const containerLogs = (id: string) => invoke<string>("container_logs", { id });
+
+// QR Code
+/** One string per row, "1" for dark modules. */
+export const generateQr = (text: string) => invoke<string[]>("generate_qr", { text });
+export const copyQr = (text: string) => invoke<void>("copy_qr", { text });
+/** Resolves to the path of the saved file. */
+export const saveQr = (text: string) => invoke<string>("save_qr", { text });
 
 // Global shortcuts
 export const getShortcuts = () => invoke<Shortcut[]>("get_shortcuts");

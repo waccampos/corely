@@ -6,6 +6,9 @@ import { useProcessActions } from "@/screens/processes/useProcessActions";
 import { useEmojiActions } from "@/screens/emoji/useEmojiActions";
 import { useScriptActions } from "@/screens/scripts/useScriptActions";
 import { useWindowActions } from "@/screens/windows/useWindowActions";
+import { useTimerActions } from "@/screens/timers/useTimerActions";
+import { useQrActions } from "@/screens/qrcode/useQrActions";
+import { useDockerActions } from "@/screens/docker/useDockerActions";
 import type { ActionGroup } from "./actions";
 
 /**
@@ -30,6 +33,9 @@ export function useExtensionActions(query: string): ExtensionActions {
   const emoji = useEmojiActions(query, enabled("emoji"));
   const scripts = useScriptActions(query, enabled("scripts"));
   const windows = useWindowActions(query, enabled("windows"));
+  const timers = useTimerActions(query, enabled("timers"));
+  const qrcode = useQrActions(query, enabled("qrcode"));
+  const docker = useDockerActions(query, enabled("docker"));
 
   return useMemo(() => {
     const providers: [string, ActionGroup[]][] = [
@@ -40,11 +46,14 @@ export function useExtensionActions(query: string): ExtensionActions {
       ["emoji", emoji],
       ["scripts", scripts],
       ["windows", windows],
+      ["timers", timers],
+      ["qrcode", qrcode],
+      ["docker", docker],
       ["quicklinks", quicklinks],
     ];
     const groups = providers.filter(([screen]) => enabled(screen)).flatMap(([, g]) => g);
     const at = (pos: ActionGroup["position"]) =>
       groups.filter((g) => g.position === pos && g.items.length > 0);
     return { top: at("top"), auto: at("auto"), bottom: at("bottom") };
-  }, [enabled, quicklinks, snippets, processes, emoji, scripts, windows]);
+  }, [enabled, quicklinks, snippets, processes, emoji, scripts, windows, timers, qrcode, docker]);
 }

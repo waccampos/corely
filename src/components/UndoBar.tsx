@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isTextField } from "@/lib/navigation";
 import { Kbd } from "@/components/ui/kbd";
 
 /** Ctrl+Z runs `undo` while something is offered back (`active`). */
@@ -10,7 +11,7 @@ export function useUndoKey(active: boolean, undo: () => void) {
     const handler = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z") return;
       // Text being edited in a form has its own undo.
-      if ((e.target as Element).closest?.("form")) return;
+      if (e.target instanceof Element && isTextField(e.target) && e.target.closest("form")) return;
       e.preventDefault();
       latest.current();
     };

@@ -2,23 +2,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useExpiringState } from "@/hooks/useExpiringState";
 import { useCopy } from "@/hooks/useCopy";
 import { Kbd } from "@/components/ui/kbd";
-import {
-  GhostButton,
-  PrimaryButton,
-  SectionLabel,
-  TextArea,
-  TextField,
-  SearchField,
-} from "@/components/ui/field";
-import { Plus, Trash2, Copy, Check } from "@/icons";
+import { GhostButton, SearchField } from "@/components/ui/field";
+import { KeyHints } from "@/components/KeyHints";
+import { useUndoKey } from "@/components/UndoBar";
+import { useFocusNavigation } from "@/hooks/useFocusNavigation";
+import { useListNavigation } from "@/hooks/useListNavigation";
+import { rowClass } from "@/lib/navigation";
+import { Plus } from "@/icons";
 import { normalizeKeyword } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { renderSnippet, useSnippets } from "./useSnippetActions";
-import type { Snippet } from "./lib.snippets";
-import { PLACEHOLDERS, preview, validateSnippet } from "./lib.snippets";
+import { SnippetEditor } from "./components/SnippetEditor";
+import type { Draft, Snippet } from "./lib.snippets";
+import { preview, validateSnippet } from "./lib.snippets";
 
-type Draft = Omit<Snippet, "id">;
 const EMPTY: Draft = { keyword: "", name: "", content: "" };
+
+/** Row of the snippet that hasn't been saved yet. */
+const NEW = "new";
 
 const toDraft = (s: Snippet | null | undefined): Draft =>
   s ? { keyword: s.keyword, name: s.name, content: s.content } : EMPTY;
@@ -50,13 +51,19 @@ export function SnippetsScreen() {
   const [saved, setSaved] = useState(false);
   const { copyText, copied } = useCopy();
 
+  /** Just saved: stays listed even if it no longer matches the filter. */
+  const [keepId, setKeepId] = useState<string | null>(null);
   const visible = useMemo(() => {
     const f = filter.trim().toLowerCase();
     if (!f) return snippets;
     return snippets.filter(
-      (s) => s.keyword.includes(f) || s.name.toLowerCase().includes(f) || s.content.toLowerCase().includes(f),
+      (s) =>
+        s.id === keepId ||
+        s.keyword.includes(f) ||
+        s.name.toLowerCase().includes(f) ||
+        s.content.toLowerCase().includes(f),
     );
-  }, [snippets, filter]);
+  }, [snippets, filter, keepId]);
 
   const current = snippets.find((s) => s.id === selectedId);
   const dirty = current
@@ -67,12 +74,58 @@ export function SnippetsScreen() {
     pendingDraft = dirty ? { selectedId, draft } : null;
   }, [dirty, selectedId, draft]);
 
+  // Marking only previews: `selectedId` and `draft` stay with the snippet
+  // being edited until the user enters another one.
+  const editingRow = selectedId ?? NEW;
+  const rows = useMemo(
+    () => [
+      ...(selectedId === null && !filter ? [{ id: NEW, snippet: null }] : []),
+      ...visible.map((snippet) => ({ id: snippet.id, snippet })),
+    ],
+    [selectedId, filter, visible],
+  );
+  const nav = useListNavigation({
+    items: rows,
+    getId: (row) => row.id,
+    initialId: editingRow,
+    query: filter,
+    setQuery: setFilter,
+    // Marking opens the preview: it can't follow a mouse just passing by.
+    hover: false,
+    onEnter: () => void copyShown(),
+    onRight: () => {
+      enterEditing();
+      nameRef.current?.focus();
+    },
+  });
+  const previewed = nav.selected && nav.selected.id !== editingRow ? nav.selected.snippet : null;
+  const shown = previewed ? toDraft(previewed) : draft;
+  const nameRef = useRef<HTMLInputElement>(null);
+  const panel = useFocusNavigation({ onLeft: nav.focusHome, onEscape: nav.focusHome });
+
+  const copyShown = async () => {
+    if (shown.content) copyText(await renderSnippet(shown));
+  };
+
+  /** Starts editing the marked snippet, or stays where the draft needs a fix. */
+  const enterEditing = () => {
+    if (previewed) select(previewed);
+  };
+
+  const create = () => {
+    setFilter("");
+    if (selectedId === null) nav.select(NEW);
+    else select(null);
+    nameRef.current?.focus();
+  };
+
   /** Shows `snippet` in the editor (null: a blank one), dropping the draft. */
   const open = (snippet: Snippet | null) => {
     setSelectedId(snippet?.id ?? null);
     setDraft(toDraft(snippet));
     setError(null);
     setSaved(false);
+    nav.select(snippet?.id ?? NEW);
   };
 
   const edit = (changes: Partial<Draft>) => {
@@ -82,8 +135,10 @@ export function SnippetsScreen() {
 
   /** Switching away saves pending edits; invalid edits block the switch. */
   const select = (s: Snippet | null) => {
-    if (s?.id === selectedId && s !== null) return;
-    if (dirty && !save()) return;
+    if ((s?.id === selectedId && s !== null) || (dirty && !save())) {
+      nav.select(editingRow);
+      return;
+    }
     open(s);
   };
 
@@ -100,10 +155,12 @@ export function SnippetsScreen() {
     };
     if (selectedId) {
       setSnippets((prev) => prev.map((s) => (s.id === selectedId ? { ...s, ...clean } : s)));
+      setKeepId(selectedId);
     } else {
       const id = `snippet-${Date.now()}`;
       setSnippets((prev) => [...prev, { id, ...clean }]);
       setSelectedId(id);
+      nav.select(id);
     }
     setDraft(clean);
     setError(null);
@@ -124,175 +181,104 @@ export function SnippetsScreen() {
     setUndo(null);
   };
 
+  useUndoKey(undo !== null, restore);
+
   const remove = () => {
-    if (!selectedId) return;
-    const index = snippets.findIndex((s) => s.id === selectedId);
-    if (index >= 0) setUndo({ snippet: snippets[index], index });
-    const rest = snippets.filter((s) => s.id !== selectedId);
+    const id = previewed?.id ?? selectedId;
+    const index = snippets.findIndex((s) => s.id === id);
+    if (index < 0) return;
+    setUndo({ snippet: snippets[index], index });
+    const rest = snippets.filter((s) => s.id !== id);
     setSnippets(rest);
-    // Deleting discards the draft: don't route through select()'s auto-save.
-    open(rest[0] ?? null);
-  };
-
-  const contentRef = useRef<HTMLTextAreaElement>(null);
-
-  /** Inserts at the cursor (replacing a selection), like typing would. */
-  const insertPlaceholder = (token: string) => {
-    const el = contentRef.current;
-    const content = draft.content;
-    const start = el ? el.selectionStart : content.length;
-    const end = el ? el.selectionEnd : content.length;
-    edit({ content: content.slice(0, start) + token + content.slice(end) });
-    // Put the cursor right after the inserted token.
-    requestAnimationFrame(() => {
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(start + token.length, start + token.length);
-    });
+    // Deleting discards its draft: don't route through select()'s auto-save.
+    if (id === selectedId) open(rest[index] ?? rest[index - 1] ?? null);
   };
 
   return (
-    <div className="flex flex-1 overflow-hidden">
-      {/* List */}
-      <div className="w-64 border-r border-zinc-200 dark:border-zinc-800 flex flex-col shrink-0">
-        <div className="p-3 flex gap-2 border-b border-zinc-200 dark:border-zinc-800">
-          <SearchField
-            wrapperClassName="flex-1"
-            aria-label="Filtrar snippets"
-            placeholder="Filtrar…"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="h-8 text-xs"
-          />
-          <GhostButton aria-label="Novo snippet" onClick={() => select(null)}>
-            <Plus size={13} />
-          </GhostButton>
-        </div>
-        <div className="flex-1 overflow-y-auto py-1">
-          {visible.length === 0 && (
-            <div className="text-xs text-zinc-500 text-center mt-6">Nenhum snippet.</div>
-          )}
-          {visible.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => select(s)}
-              className={cn(
-                "w-full text-left px-3 py-2 border-l-2 transition-colors",
-                s.id === selectedId
-                  ? "bg-[var(--accent-dim)] border-l-[var(--accent-color)]"
-                  : "border-l-transparent hover:bg-zinc-200/40 dark:hover:bg-zinc-800/40",
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate flex-1">
-                  {s.name}
-                </span>
-                <Kbd>{s.keyword}</Kbd>
-              </div>
-              <div className="text-[11px] text-zinc-500 truncate mt-0.5">{preview(s.content, 40)}</div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Editor */}
-      <form
-        className="flex-1 flex flex-col p-4 gap-3 min-w-0 overflow-y-auto"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-      >
-        <SectionLabel>{selectedId ? "Editar snippet" : "Novo snippet"}</SectionLabel>
-        <div className="flex gap-2">
-          <TextField
-            aria-label="Nome"
-            placeholder="Nome"
-            value={draft.name}
-            onChange={(e) => edit({ name: e.target.value })}
-            className="flex-1"
-          />
-          <TextField
-            aria-label="Palavra-chave"
-            placeholder="palavra-chave"
-            value={draft.keyword}
-            onChange={(e) => edit({ keyword: e.target.value })}
-            className="w-36 font-mono"
-          />
-        </div>
-        <TextArea
-          ref={contentRef}
-          aria-label="Conteúdo"
-          placeholder="Texto do snippet…"
-          value={draft.content}
-          onChange={(e) => edit({ content: e.target.value })}
-          className="flex-1 min-h-32"
-        />
-        <div className="flex flex-wrap gap-1.5">
-          {PLACEHOLDERS.map((p) => (
-            <button
-              type="button"
-              key={p.token}
-              title={p.description}
-              onClick={() => insertPlaceholder(p.token)}
-              className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-zinc-300 dark:border-zinc-700 text-zinc-500 hover:text-[var(--accent-color)] hover:border-[var(--accent-border)]"
-            >
-              {p.token}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-2">
-          <PrimaryButton type="submit">
-            {saved ? (
-              <>
-                <Check size={13} /> Salvo
-              </>
-            ) : (
-              "Salvar"
-            )}
-          </PrimaryButton>
-          <GhostButton
-            type="button"
-            disabled={!draft.content}
-            onClick={async () => copyText(await renderSnippet(draft))}
-          >
-            {copied ? <Check size={12} /> : <Copy size={12} />} Copiar resultado
-          </GhostButton>
-          <div className="flex-1" />
-          {selectedId && (
-            <GhostButton
-              type="button"
-              aria-label="Excluir snippet"
-              onClick={remove}
-              className="hover:text-red-500"
-            >
-              <Trash2 size={12} /> Excluir
+    <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 overflow-hidden">
+        {/* List */}
+        <div className="w-64 border-r border-zinc-200 dark:border-zinc-800 flex flex-col shrink-0">
+          <div className="p-3 flex gap-2 border-b border-zinc-200 dark:border-zinc-800">
+            <SearchField
+              wrapperClassName="flex-1"
+              {...nav.homeProps}
+              aria-label="Filtrar snippets"
+              placeholder="Filtrar…"
+              value={filter}
+              onChange={(e) => {
+                setFilter(e.target.value);
+                setKeepId(null);
+              }}
+              className="h-8 text-xs"
+            />
+            <GhostButton aria-label="Novo snippet" onClick={create}>
+              <Plus size={13} />
             </GhostButton>
-          )}
-        </div>
-        <div className="text-[11px] min-h-4">
-          {error ? (
-            <span role="alert" className="text-red-500">
-              {error}
-            </span>
-          ) : undo ? (
-            <span role="status" className="text-zinc-500">
-              Snippet “{undo.snippet.name || undo.snippet.keyword}” excluído.{" "}
+          </div>
+          <div className="flex-1 overflow-y-auto py-1">
+            {visible.length === 0 && (
+              <div className="text-xs text-zinc-500 text-center mt-6">Nenhum snippet.</div>
+            )}
+            {rows.map((row) => (
               <button
-                type="button"
-                onClick={restore}
-                className="font-semibold text-[var(--accent-color)] hover:underline"
+                key={row.id}
+                {...nav.rowProps(row)}
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => (row.snippet ? select(row.snippet) : nav.select(NEW))}
+                className={cn(
+                  "w-full text-left px-3 py-2 transition-colors",
+                  rowClass(row.id === nav.selectedId),
+                )}
               >
-                Desfazer
+                {row.snippet ? (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate flex-1">
+                        {row.snippet.name}
+                      </span>
+                      <Kbd>{row.snippet.keyword}</Kbd>
+                    </div>
+                    <div className="text-[11px] text-zinc-500 truncate mt-0.5">
+                      {preview(row.snippet.content, 40)}
+                    </div>
+                  </>
+                ) : (
+                  <span className="text-sm italic text-zinc-500">Rascunho novo</span>
+                )}
               </button>
-            </span>
-          ) : (
-            <span className="text-zinc-500">
-              No launcher, digite a palavra-chave ou o nome e tecle Enter para copiar.
-            </span>
-          )}
+            ))}
+          </div>
         </div>
-      </form>
+
+        <SnippetEditor
+          draft={shown}
+          isNew={!previewed && selectedId === null}
+          previewing={previewed !== null}
+          saved={saved && !previewed}
+          copied={copied}
+          error={previewed ? null : error}
+          removedName={undo && (undo.snippet.name || undo.snippet.keyword)}
+          panelProps={panel}
+          nameRef={nameRef}
+          onEnterEditing={enterEditing}
+          onEdit={edit}
+          onSave={save}
+          onCopy={() => void copyShown()}
+          onRemove={remove}
+          onRestore={restore}
+        />
+      </div>
+      <KeyHints
+        keys={[
+          ["↑↓", "navegar"],
+          ["↵", "copiar resultado"],
+          ["→", "editar"],
+          ["Ctrl+↵", "salvar"],
+          ["Esc", "voltar"],
+        ]}
+      />
     </div>
   );
 }

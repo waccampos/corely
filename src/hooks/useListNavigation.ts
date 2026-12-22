@@ -94,6 +94,11 @@ export function useListNavigation<T>(options: Options<T>) {
   }, [activeId, selectedId]);
 
   const focusHome = useCallback(() => home.current?.focus(), []);
+  // The panel of the last item went away with it, and with the focus.
+  useEffect(() => {
+    if (selectedId === null && document.activeElement === document.body) focusHome();
+  }, [selectedId, focusHome]);
+
   const select = useCallback((id: string | null, a: string | null = null) => setMark({ id, action: a }), []);
 
   const handleKey = (e: KeyboardEvent) => {

@@ -10,6 +10,9 @@ export interface Snippet {
   content: string;
 }
 
+/** What the editor changes. */
+export type Draft = Omit<Snippet, "id">;
+
 export const SNIPPETS_KEY = "corely-snippets";
 
 export const DEFAULT_SNIPPETS: Snippet[] = [

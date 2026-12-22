@@ -41,7 +41,7 @@ export function SectionLabel({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-export function PrimaryButton({ className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function PrimaryButton({ className, ...props }: ComponentProps<"button">) {
   return (
     <button
       className={cn(
@@ -53,7 +53,7 @@ export function PrimaryButton({ className, ...props }: React.ButtonHTMLAttribute
   );
 }
 
-export function GhostButton({ className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function GhostButton({ className, ...props }: ComponentProps<"button">) {
   return (
     <button
       className={cn(

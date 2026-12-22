@@ -21,7 +21,7 @@ fn pick_x11() -> Result<Option<String>, String> {
     use x11rb::protocol::xproto::*;
     use x11rb::protocol::Event;
 
-    use crate::core::x11::{connect, err};
+    use crate::platform::x11::{connect, err};
 
     let (conn, screen) = connect()?;
     let root = screen.root;
@@ -98,7 +98,7 @@ fn pick_x11() -> Result<Option<String>, String> {
 pub async fn pick_screen_color(app: AppHandle) -> Result<Option<String>, String> {
     #[cfg(target_os = "linux")]
     {
-        if crate::core::x11::is_wayland_session() {
+        if crate::platform::x11::is_wayland_session() {
             return Err("A captura de cor da tela só funciona em sessões X11.".into());
         }
         let hide = app.clone();
@@ -118,7 +118,7 @@ pub async fn pick_screen_color(app: AppHandle) -> Result<Option<String>, String>
         });
         // The pointer grab just ended: the WM may keep the keyboard on the
         // window behind. Insist, like the normal open does.
-        crate::core::window::refocus(&app);
+        crate::platform::window::refocus(&app);
         result
     }
     #[cfg(not(target_os = "linux"))]

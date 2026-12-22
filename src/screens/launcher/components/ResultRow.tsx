@@ -1,10 +1,10 @@
 import type { Ref } from "react";
 import { ChevronRight } from "@/icons";
 import { cn } from "@/lib/utils";
-import type { CalculatorEntry, LauncherItem } from "@/types/launcher";
+import type { AnswerEntry, LauncherItem } from "@/types/launcher";
 import { ItemIcon } from "./ItemIcon";
 
-export type RowItem = Exclude<LauncherItem, CalculatorEntry>;
+export type RowItem = Exclude<LauncherItem, AnswerEntry>;
 
 function subtitleOf(item: RowItem): string | null {
   if (item.type === "extension") return item.desc;

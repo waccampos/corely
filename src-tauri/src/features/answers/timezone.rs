@@ -8,8 +8,8 @@ use chrono::{DateTime, Datelike, FixedOffset, NaiveTime, Offset, TimeZone, Timel
 use chrono_tz::Tz;
 
 use super::text::strip_any_prefix;
-use super::{CalcResult, Kind};
-use crate::core::text::fold;
+use super::{Answer, Kind};
+use crate::shared::text::fold;
 
 /// Portuguese names, countries and abbreviations → (IANA zone, display name).
 const ALIASES: &[(&str, &str, &str)] = &[
@@ -209,7 +209,7 @@ fn offset_of<T: TimeZone>(dt: &DateTime<T>) -> i32 {
     dt.offset().fix().local_minus_utc()
 }
 
-pub fn evaluate(query: &str, now: DateTime<FixedOffset>) -> Option<CalcResult> {
+pub fn evaluate(query: &str, now: DateTime<FixedOffset>) -> Option<Answer> {
     let q = fold(query);
     let q = q.trim_end_matches('?');
 
@@ -250,7 +250,7 @@ pub fn evaluate(query: &str, now: DateTime<FixedOffset>) -> Option<CalcResult> {
             offset_label(offset_of(&there)),
             difference_label(delta)
         );
-        return Some(CalcResult::new(Kind::Time, query.trim(), hhmm(&there)).with_detail(detail));
+        return Some(Answer::new(Kind::Time, query.trim(), hhmm(&there)).with_detail(detail));
     }
 
     // Conversion: "<time> [<from place>] em|in|to|para <place>".
@@ -285,7 +285,7 @@ pub fn evaluate(query: &str, now: DateTime<FixedOffset>) -> Option<CalcResult> {
         target_name,
         offset_label(offset_of(&there))
     );
-    Some(CalcResult::new(Kind::Time, query.trim(), hhmm(&there)).with_detail(detail))
+    Some(Answer::new(Kind::Time, query.trim(), hhmm(&there)).with_detail(detail))
 }
 
 #[cfg(test)]

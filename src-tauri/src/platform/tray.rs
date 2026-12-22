@@ -21,12 +21,12 @@ pub fn init(app: &App) -> Result<()> {
                 ..
             } = event
             {
-                crate::core::window::show(tray.app_handle());
+                crate::platform::window::show(tray.app_handle());
             }
         })
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
-                crate::core::window::show(app);
+                crate::platform::window::show(app);
             }
             "quit" => app.exit(0),
             _ => {}

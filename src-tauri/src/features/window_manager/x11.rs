@@ -9,7 +9,7 @@ use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 
-use crate::core::x11::{cardinals, connect, err, intern, is_wayland_session, send, sync, SOURCE_PAGER};
+use crate::platform::x11::{cardinals, connect, err, intern, is_wayland_session, send, sync, SOURCE_PAGER};
 
 use super::geometry::{
     client_request, grow, pick_monitor, shrink, target, usable_area, Action, Extents, Rect,

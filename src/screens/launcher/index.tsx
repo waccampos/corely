@@ -7,12 +7,12 @@ import { Search } from "@/icons";
 import { hideWindow } from "@/lib/api";
 import { fold } from "@/lib/text";
 import { noteUserActivity } from "@/screens/scripts/lib.scripts";
-import { CalculatorCard } from "./components/CalculatorCard";
+import { AnswerCard } from "./components/AnswerCard";
 import { LauncherFooter } from "./components/LauncherFooter";
 import { ResultRow } from "./components/ResultRow";
 import { buildGroups, matchApps, matchClipboard, matchExtensions } from "./groups";
 import { useApps } from "./useApps";
-import { useCalculator } from "./useCalculator";
+import { useAnswer } from "./useAnswer";
 import { useClipboardHistory } from "./useClipboardHistory";
 import { useFileSearch } from "./useFileSearch";
 import { useLauncherKeys } from "./useLauncherKeys";
@@ -28,7 +28,7 @@ export function LauncherScreen() {
   const { apps, loading } = useApps();
   const files = useFileSearch(query, fileSearch);
   const clipHistory = useClipboardHistory();
-  const calc = useCalculator(query);
+  const answer = useAnswer(query);
   const actions = useExtensionActions(query);
   const { run, error, running, confirming } = useRunItem({ query, setQuery, selected });
 
@@ -38,14 +38,14 @@ export function LauncherScreen() {
     () =>
       buildGroups({
         q,
-        calc,
+        answer,
         actions,
         apps: q ? [...matchedApps, ...files] : matchedApps,
         extensions: matchExtensions(q, exts),
         clipboard: matchClipboard(q, clipHistory),
         maxResults,
       }),
-    [q, calc, actions, matchedApps, files, exts, clipHistory, maxResults],
+    [q, answer, actions, matchedApps, files, exts, clipHistory, maxResults],
   );
   const results = useMemo(() => Object.values(groups).flat(), [groups]);
 
@@ -125,8 +125,8 @@ export function LauncherScreen() {
                   onRun: () => run(item),
                   ref: idx === selected ? selectedRef : null,
                 };
-                return item.type === "calculator" ? (
-                  <CalculatorCard key={item.id} item={item} {...row} />
+                return item.type === "answer" ? (
+                  <AnswerCard key={item.id} item={item} {...row} />
                 ) : (
                   <ResultRow
                     key={item.id}

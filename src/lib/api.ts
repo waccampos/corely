@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
-  CalcResult,
+  Answer,
   ClipItem,
   FindResult,
   ProcessInfo,
@@ -21,7 +21,7 @@ export const getItems = () => invoke<LauncherItem[]>("get_items");
 export const searchFiles = (query: string) => invoke<LauncherItem[]>("search_files", { query });
 export const launchApp = (id: string, exec: string) => invoke<void>("launch_app", { id, exec });
 export const openPath = (path: string) => invoke<void>("open_path", { path });
-export const calculate = (query: string) => invoke<CalcResult | null>("calculate", { query });
+export const getAnswer = (query: string) => invoke<Answer | null>("get_answer", { query });
 export const hideWindow = () => invoke<void>("hide_window");
 
 // Clipboard

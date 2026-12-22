@@ -1,4 +1,4 @@
-//! Text matching shared by the launcher and the calculator.
+//! Text matching shared by the launcher and the answers.
 
 /// Lowercase and strip Portuguese accents, collapsing runs of whitespace:
 /// `"  Amanhã  +  2 Dias"` → `"amanha + 2 dias"`.

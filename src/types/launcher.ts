@@ -1,4 +1,4 @@
-import type { CalcResult } from "./backend";
+import type { Answer } from "./backend";
 
 export interface AppEntry {
   type: "app";
@@ -48,8 +48,8 @@ export interface ClipboardEntry {
   content: string;
 }
 
-export interface CalculatorEntry extends CalcResult {
-  type: "calculator";
+export interface AnswerEntry extends Answer {
+  type: "answer";
   id: string;
   name: string;
 }
@@ -67,4 +67,4 @@ export interface ActionEntry {
 }
 
 export type LauncherItem =
-  ActionEntry | AppEntry | SystemEntry | FileEntry | ExtensionEntry | ClipboardEntry | CalculatorEntry;
+  ActionEntry | AppEntry | SystemEntry | FileEntry | ExtensionEntry | ClipboardEntry | AnswerEntry;

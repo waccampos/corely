@@ -61,7 +61,7 @@ describe("LauncherScreen — calculadora inline", () => {
     mockInvoke.mockImplementation((cmd: string, args?: { query?: string }) => {
       if (cmd === "get_items") return Promise.resolve([]);
       if (cmd === "get_clipboard_history") return Promise.resolve([]);
-      if (cmd === "calculate") {
+      if (cmd === "get_answer") {
         const results: Record<string, object> = {
           "2+2": { expression: "2+2", value: "4", detail: null, kind: "math", color: null },
           "50 usd": {
@@ -140,6 +140,6 @@ describe("LauncherScreen — calculadora inline", () => {
     );
     await typeQuery("#ff8800");
     expect(await screen.findByText("rgb(255, 136, 0)")).toBeTruthy();
-    expect(screen.getByTestId("calc-swatch").style.background).toBe("rgb(255, 136, 0)");
+    expect(screen.getByTestId("answer-swatch").style.background).toBe("rgb(255, 136, 0)");
   });
 });

@@ -199,10 +199,10 @@ pub fn restore_clipboard_item(item: ClipItem, index: usize) {
 #[tauri::command]
 pub async fn paste_text(app: AppHandle, text: String) -> Result<(), String> {
     write_clipboard(text)?;
-    crate::core::window::hide(&app);
+    crate::platform::window::hide(&app);
     #[cfg(target_os = "linux")]
     {
-        if !crate::core::x11::is_wayland_session() {
+        if !crate::platform::x11::is_wayland_session() {
             tauri::async_runtime::spawn_blocking(|| {
                 // Let the previous window take focus back first.
                 thread::sleep(Duration::from_millis(180));
@@ -246,7 +246,7 @@ fn send_ctrl_v() -> Option<()> {
     use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, KEY_PRESS_EVENT, KEY_RELEASE_EVENT};
     use x11rb::protocol::xtest::ConnectionExt as _;
 
-    use crate::core::x11::{cardinals, connect, intern, sync};
+    use crate::platform::x11::{cardinals, connect, intern, sync};
 
     const XK_CONTROL_L: u32 = 0xffe3;
     const XK_SHIFT_L: u32 = 0xffe1;

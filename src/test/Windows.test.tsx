@@ -13,7 +13,7 @@ beforeEach(() => {
   mockInvoke.mockReset();
   mockInvoke.mockImplementation((cmd: string) => {
     if (cmd === "window_action") return Promise.resolve(null);
-    if (cmd === "calculate") return Promise.resolve(null);
+    if (cmd === "get_answer") return Promise.resolve(null);
     return Promise.resolve([]);
   });
 });
@@ -69,7 +69,7 @@ describe("Janelas no launcher", () => {
     mockInvoke.mockImplementation((cmd: string) =>
       cmd === "window_action"
         ? Promise.reject("O gerenciamento de janelas só funciona em sessões X11")
-        : Promise.resolve(cmd === "calculate" ? null : []),
+        : Promise.resolve(cmd === "get_answer" ? null : []),
     );
     const user = userEvent.setup();
     render(

@@ -22,7 +22,7 @@ beforeEach(() => {
   localStorage.clear();
   mockInvoke.mockReset();
   mockInvoke.mockImplementation((cmd: string) =>
-    Promise.resolve(cmd === "get_items" ? [shutdown] : cmd === "calculate" ? null : []),
+    Promise.resolve(cmd === "get_items" ? [shutdown] : cmd === "get_answer" ? null : []),
   );
 });
 

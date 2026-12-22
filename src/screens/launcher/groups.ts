@@ -1,11 +1,11 @@
 import type { Extension } from "@/data";
 import type { ExtensionActions } from "@/extensions/useExtensionActions";
-import type { CalcKind, ClipItem } from "@/types/backend";
-import type { CalculatorEntry, ClipboardEntry, ExtensionEntry, LauncherItem } from "@/types/launcher";
+import type { AnswerKind, ClipItem } from "@/types/backend";
+import type { AnswerEntry, ClipboardEntry, ExtensionEntry, LauncherItem } from "@/types/launcher";
 import { clipMatches, rank, scoreText, scoreWithSynonyms } from "./search";
 
-/** Group title for each kind of calculator answer. */
-export const CALC_GROUP: Record<CalcKind, string> = {
+/** Group title for each kind of answer. */
+export const ANSWER_GROUP: Record<AnswerKind, string> = {
   math: "Calculadora",
   currency: "Câmbio",
   date: "Data",
@@ -70,7 +70,7 @@ export function matchClipboard(q: string, history: ClipItem[]): ClipboardEntry[]
 interface GroupSources {
   /** Folded query. */
   q: string;
-  calc: CalculatorEntry | null;
+  answer: AnswerEntry | null;
   actions: ExtensionActions;
   /** Apps, system commands, files and folders, already ranked. */
   apps: LauncherItem[];
@@ -82,7 +82,7 @@ interface GroupSources {
 /** Results by group title, in display order. */
 export function buildGroups({
   q,
-  calc,
+  answer,
   actions,
   apps,
   extensions,
@@ -111,7 +111,7 @@ export function buildGroups({
   const autoOnTop = appClaimsQuery ? [] : actions.auto;
   const autoBelow = appClaimsQuery ? actions.auto : [];
 
-  if (calc) g[CALC_GROUP[calc.kind]] = [calc];
+  if (answer) g[ANSWER_GROUP[answer.kind]] = [answer];
   for (const grp of [...actions.top, ...autoOnTop]) g[grp.title] = grp.items.slice(0, maxResults);
   if (buckets["Aplicativos"]) g["Aplicativos"] = buckets["Aplicativos"].slice(0, maxResults);
   if (extensions.length > 0) g["Extensões"] = extensions.slice(0, maxResults);

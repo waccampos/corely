@@ -1,4 +1,6 @@
-mod core;
+mod features;
+mod platform;
+mod shared;
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -8,46 +10,46 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_store::Builder::new().build())
-        .manage(core::calculator::currency::CurrencyState::default())
+        .manage(features::answers::currency::CurrencyState::default())
         .invoke_handler(tauri::generate_handler![
-            core::launcher::get_items,
-            core::launcher::launch_app,
-            core::launcher::search_files,
-            core::launcher::open_path,
-            core::window::hide_window,
-            core::calculator::calculate,
-            core::processes::find_processes,
-            core::processes::top_processes,
-            core::processes::kill_process,
-            core::scripts::list_scripts,
-            core::scripts::run_script,
-            core::scripts::open_scripts_folder,
-            core::wm::window_action,
-            core::shortcuts::get_shortcuts,
-            core::shortcuts::save_shortcut,
-            core::shortcuts::reset_shortcuts,
-            core::shortcuts::suspend_shortcuts,
-            core::shortcuts::resume_shortcuts,
-            core::clipboard::get_clipboard_history,
-            core::clipboard::delete_clipboard_item,
-            core::clipboard::clear_clipboard_history,
-            core::clipboard::write_clipboard,
-            core::clipboard::read_clipboard,
-            core::clipboard::write_secret_clipboard,
-            core::clipboard::restore_clipboard_item,
-            core::clipboard::paste_text,
-            core::colorpick::pick_screen_color,
+            features::launcher::get_items,
+            features::launcher::launch_app,
+            features::launcher::search_files,
+            features::launcher::open_path,
+            platform::window::hide_window,
+            features::answers::get_answer,
+            features::processes::find_processes,
+            features::processes::top_processes,
+            features::processes::kill_process,
+            features::scripts::list_scripts,
+            features::scripts::run_script,
+            features::scripts::open_scripts_folder,
+            features::window_manager::window_action,
+            features::shortcuts::get_shortcuts,
+            features::shortcuts::save_shortcut,
+            features::shortcuts::reset_shortcuts,
+            features::shortcuts::suspend_shortcuts,
+            features::shortcuts::resume_shortcuts,
+            features::clipboard::get_clipboard_history,
+            features::clipboard::delete_clipboard_item,
+            features::clipboard::clear_clipboard_history,
+            features::clipboard::write_clipboard,
+            features::clipboard::read_clipboard,
+            features::clipboard::write_secret_clipboard,
+            features::clipboard::restore_clipboard_item,
+            features::clipboard::paste_text,
+            features::color_picker::pick_screen_color,
         ])
         .setup(|app| {
-            core::tray::init(app)?;
-            core::window::init(app)?;
-            core::shortcuts::init(app)?;
-            core::clipboard::start_monitor(app.handle().clone());
+            platform::tray::init(app)?;
+            platform::window::init(app)?;
+            features::shortcuts::init(app)?;
+            features::clipboard::start_monitor(app.handle().clone());
             start_currency_refresh(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 window.on_window_event(|event| {
                     if let tauri::WindowEvent::Focused(focused) = event {
-                        core::clipboard::set_paused(*focused);
+                        features::clipboard::set_paused(*focused);
                     }
                 });
             }
@@ -60,7 +62,7 @@ pub fn run() {
 /// Loads cached exchange rates from disk, then refreshes them right away and
 /// every hour so currency answers stay current even before anyone asks.
 fn start_currency_refresh(app: &tauri::AppHandle) {
-    use core::calculator::currency::{CurrencyState, BACKGROUND_REFRESH};
+    use features::answers::currency::{CurrencyState, BACKGROUND_REFRESH};
     if let Ok(dir) = app.path().app_data_dir() {
         app.state::<CurrencyState>().init(dir.join("exchange-rates.json"));
     }

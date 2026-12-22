@@ -1,4 +1,5 @@
-//! Inline calculator for the launcher search box.
+//! Instant answers for the launcher search box: math, units, currency,
+//! dates, time zones and colors.
 //!
 //! Cheap, strict handlers (colors, time zones, dates, currency) run first;
 //! anything left that looks like math goes to `fend-core`. Only currency
@@ -36,7 +37,7 @@ pub enum Kind {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CalcResult {
+pub struct Answer {
     /// What was understood, shown on the left of the card.
     pub expression: String,
     /// The answer: displayed big and copied on Enter.
@@ -48,7 +49,7 @@ pub struct CalcResult {
     pub color: Option<String>,
 }
 
-impl CalcResult {
+impl Answer {
     pub fn new(kind: Kind, expression: impl Into<String>, value: impl Into<String>) -> Self {
         Self {
             expression: expression.into(),
@@ -71,7 +72,7 @@ pub struct Env {
     pub rates: Option<Arc<Snapshot>>,
 }
 
-pub fn evaluate(query: &str, env: &Env) -> Option<CalcResult> {
+pub fn evaluate(query: &str, env: &Env) -> Option<Answer> {
     let q = query.trim();
     if q.is_empty() || q.len() > MAX_QUERY_LEN {
         return None;
@@ -95,7 +96,7 @@ pub fn evaluate(query: &str, env: &Env) -> Option<CalcResult> {
 }
 
 #[tauri::command]
-pub async fn calculate(query: String, state: State<'_, CurrencyState>) -> Result<Option<CalcResult>, String> {
+pub async fn get_answer(query: String, state: State<'_, CurrencyState>) -> Result<Option<Answer>, String> {
     let snapshot = state.snapshot();
     if currency::rewrite(&query, snapshot.as_deref().map(|s| &s.rates)).is_some() {
         // Always try for current rates; falls back to the cached ones.

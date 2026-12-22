@@ -9,13 +9,13 @@ export interface ClipItem {
   timestamp: number;
 }
 
-export type CalcKind = "math" | "currency" | "date" | "time" | "color" | "error";
+export type AnswerKind = "math" | "currency" | "date" | "time" | "color" | "error";
 
-export interface CalcResult {
+export interface Answer {
   expression: string;
   value: string;
   detail: string | null;
-  kind: CalcKind;
+  kind: AnswerKind;
   color: string | null;
 }
 

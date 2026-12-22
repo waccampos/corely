@@ -5,7 +5,7 @@ use serde::Serialize;
 use std::fs;
 use std::path::Path;
 
-use crate::core::text::fold;
+use crate::shared::text::fold;
 
 const MAX_RESULTS: usize = 15;
 const MAX_DEPTH: usize = 4;

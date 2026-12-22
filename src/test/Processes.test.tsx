@@ -49,7 +49,7 @@ beforeEach(() => {
         case "kill_process":
           killed.push({ pid: args!.pid!, force: args!.force! });
           return Promise.resolve(null);
-        case "calculate":
+        case "get_answer":
           return Promise.resolve(null);
         default:
           return Promise.resolve([]);
@@ -124,7 +124,7 @@ describe("Processos no launcher", () => {
         alive = alive.filter((p) => p.pid !== args!.pid); // dies at once
         return Promise.resolve(null);
       }
-      return Promise.resolve(cmd === "calculate" ? null : []);
+      return Promise.resolve(cmd === "get_answer" ? null : []);
     });
     const user = userEvent.setup();
     render(

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use fend_core::{Context, DecimalSeparatorStyle, Interrupt};
 
 use super::units_pt;
-use super::{CalcResult, Kind};
+use super::{Answer, Kind};
 
 const EVAL_BUDGET: Duration = Duration::from_millis(150);
 
@@ -209,7 +209,7 @@ fn eval_error(expr: &str, comma: bool) -> Option<String> {
     fend_core::evaluate_with_interrupt(expr, &mut ctx, &deadline).err()
 }
 
-pub fn evaluate(query: &str) -> Option<CalcResult> {
+pub fn evaluate(query: &str) -> Option<Answer> {
     if !should_attempt(query) {
         return None;
     }
@@ -238,14 +238,10 @@ pub fn evaluate(query: &str) -> Option<CalcResult> {
                 value
             };
             let value = present(&value.replacen("aprox.", "approx.", 1), comma);
-            return Some(CalcResult::new(Kind::Math, shown, value));
+            return Some(Answer::new(Kind::Math, shown, value));
         }
         if eval_error(attempt, comma).is_some_and(|e| e.contains("division by zero")) {
-            return Some(CalcResult::new(
-                Kind::Error,
-                shown,
-                "Não é possível dividir por zero",
-            ));
+            return Some(Answer::new(Kind::Error, shown, "Não é possível dividir por zero"));
         }
         let trimmed = attempt.trim_end_matches([' ', '+', '-', '*', '/', '^', '(', ',', '.', '=']);
         if trimmed == attempt || trimmed.is_empty() {

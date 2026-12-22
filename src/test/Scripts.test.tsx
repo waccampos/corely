@@ -40,7 +40,7 @@ beforeEach(() => {
         return Promise.resolve(output);
       case "open_scripts_folder":
         return Promise.resolve("/home/u/.config/corely/scripts");
-      case "calculate":
+      case "get_answer":
         return Promise.resolve(null);
       default:
         return Promise.resolve([]);
@@ -177,7 +177,7 @@ describe("Scripts no launcher", () => {
           finish = r;
         });
       }
-      return Promise.resolve(cmd === "calculate" ? null : []);
+      return Promise.resolve(cmd === "get_answer" ? null : []);
     });
     const user = userEvent.setup();
     render(
@@ -203,7 +203,7 @@ describe("Scripts no launcher", () => {
         return new Promise((r) => {
           finish = r;
         });
-      return Promise.resolve(cmd === "calculate" ? null : []);
+      return Promise.resolve(cmd === "get_answer" ? null : []);
     });
     const user = userEvent.setup();
     render(

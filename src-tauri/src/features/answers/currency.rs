@@ -15,8 +15,8 @@ use serde_json::Value;
 
 use super::math;
 use super::text::format_number;
-use super::{CalcResult, Kind};
-use crate::core::text::fold;
+use super::{Answer, Kind};
+use crate::shared::text::fold;
 
 /// Rates younger than this count as current: no request is made.
 pub const FRESH_TTL_SECS: i64 = 10 * 60;
@@ -306,7 +306,7 @@ fn freshness(snapshot: &Snapshot, now: i64) -> String {
     }
 }
 
-pub fn evaluate(rw: &Rewrite, snapshot: &Arc<Snapshot>, now: i64) -> Option<CalcResult> {
+pub fn evaluate(rw: &Rewrite, snapshot: &Arc<Snapshot>, now: i64) -> Option<Answer> {
     let handler = RateHandler(snapshot.clone());
     let raw = math::eval_raw(&rw.expr, rw.comma, |ctx| {
         ctx.set_exchange_rate_handler_v2(handler)
@@ -321,7 +321,7 @@ pub fn evaluate(rw: &Rewrite, snapshot: &Arc<Snapshot>, now: i64) -> Option<Calc
         with_currency(rate, &rw.to),
         freshness(snapshot, now)
     );
-    Some(CalcResult::new(Kind::Currency, rw.expr.clone(), value).with_detail(detail))
+    Some(Answer::new(Kind::Currency, rw.expr.clone(), value).with_detail(detail))
 }
 
 // ---------------------------------------------------------------------------
@@ -464,7 +464,7 @@ impl CurrencyState {
                 *self.last_failure.lock().unwrap() = None;
             }
             Err(e) => {
-                eprintln!("[calculator] falha ao buscar cotações: {e}");
+                eprintln!("[answers] falha ao buscar cotações: {e}");
                 *self.last_failure.lock().unwrap() = Some(Instant::now());
             }
         }
@@ -480,7 +480,7 @@ mod tests {
         rewrite(q, None)
     }
 
-    fn convert(q: &str, fetched_at: i64) -> CalcResult {
+    fn convert(q: &str, fetched_at: i64) -> Answer {
         evaluate(&rw(q).unwrap(), &snapshot(fetched_at), now().timestamp()).unwrap()
     }
 

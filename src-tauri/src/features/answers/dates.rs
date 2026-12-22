@@ -8,8 +8,8 @@
 use chrono::{Datelike, Duration, Months, NaiveDate, Weekday};
 
 use super::text::{plural, strip_any_prefix};
-use super::{CalcResult, Kind};
-use crate::core::text::fold;
+use super::{Answer, Kind};
+use crate::shared::text::fold;
 
 const WEEKDAYS_PT: [&str; 7] = [
     "segunda-feira",
@@ -195,8 +195,8 @@ fn relative(d: NaiveDate, today: NaiveDate) -> String {
     }
 }
 
-fn date_result(q: &str, d: NaiveDate, today: NaiveDate) -> CalcResult {
-    CalcResult::new(Kind::Date, q, d.format("%d/%m/%Y").to_string()).with_detail(format!(
+fn date_result(q: &str, d: NaiveDate, today: NaiveDate) -> Answer {
+    Answer::new(Kind::Date, q, d.format("%d/%m/%Y").to_string()).with_detail(format!(
         "{} · {}",
         long_date(d),
         relative(d, today)
@@ -216,7 +216,7 @@ fn weeks_and_days(days: i64) -> String {
     }
 }
 
-pub fn evaluate(query: &str, today: NaiveDate) -> Option<CalcResult> {
+pub fn evaluate(query: &str, today: NaiveDate) -> Option<Answer> {
     let q = fold(query);
 
     // "dias até natal", "days until 01/03/2027"
@@ -240,13 +240,11 @@ pub fn evaluate(query: &str, today: NaiveDate) -> Option<CalcResult> {
         } else {
             format!("{} atrás", plural(-n, "dia", "dias"))
         };
-        return Some(
-            CalcResult::new(Kind::Date, query.trim(), value).with_detail(format!(
-                "{} · {}",
-                long_date(d),
-                weeks_and_days(n)
-            )),
-        );
+        return Some(Answer::new(Kind::Date, query.trim(), value).with_detail(format!(
+            "{} · {}",
+            long_date(d),
+            weeks_and_days(n)
+        )));
     }
 
     // "25/12/2026 - 01/01/2026"
@@ -254,7 +252,7 @@ pub fn evaluate(query: &str, today: NaiveDate) -> Option<CalcResult> {
         if let (Some(a), Some(b)) = (parse_anchor(a, today, false), parse_anchor(b, today, false)) {
             let n = (a - b).num_days();
             return Some(
-                CalcResult::new(Kind::Date, query.trim(), plural(n, "dia", "dias"))
+                Answer::new(Kind::Date, query.trim(), plural(n, "dia", "dias"))
                     .with_detail(weeks_and_days(n)),
             );
         }

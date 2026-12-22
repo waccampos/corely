@@ -171,10 +171,10 @@ fn write_shortcuts(app: &tauri::AppHandle, shortcuts: &[ShortcutEntry]) -> Resul
 /// What a global shortcut does when pressed.
 fn on_press<R: tauri::Runtime>(action: &str, app: &tauri::AppHandle<R>) {
     match action {
-        OPEN_CORELY => crate::core::window::toggle(app),
+        OPEN_CORELY => crate::platform::window::toggle(app),
         CLIPBOARD_HISTORY => {
             use tauri::Emitter;
-            crate::core::window::show(app);
+            crate::platform::window::show(app);
             let _ = app.emit("corely://navigate", "clipboard");
         }
         _ => {}

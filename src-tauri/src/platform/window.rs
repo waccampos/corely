@@ -56,7 +56,11 @@ pub fn toggle<R: Runtime>(handle: &AppHandle<R>) {
 }
 
 /// Top-left that centers a `size` window on `monitor`.
-pub fn centered_position(monitor: &crate::core::wm::geometry::Rect, w: u32, h: u32) -> (i32, i32) {
+pub fn centered_position(
+    monitor: &crate::features::window_manager::geometry::Rect,
+    w: u32,
+    h: u32,
+) -> (i32, i32) {
     (
         monitor.x + (monitor.w.saturating_sub(w) / 2) as i32,
         monitor.y + (monitor.h.saturating_sub(h) / 2) as i32,
@@ -65,9 +69,9 @@ pub fn centered_position(monitor: &crate::core::wm::geometry::Rect, w: u32, h: u
 
 pub fn show<R: Runtime>(handle: &AppHandle<R>) {
     // Before we take focus: the window-manager actions act on this one.
-    crate::core::wm::remember_active_window();
+    crate::features::window_manager::remember_active_window();
     // Center on the monitor of the window the user was working in.
-    let monitor = crate::core::wm::launcher_monitor();
+    let monitor = crate::features::window_manager::launcher_monitor();
     let inner = handle.clone();
     let result = handle.run_on_main_thread(move || {
         let Some(win) = inner.get_webview_window("main") else {
@@ -134,7 +138,10 @@ fn window_size<R: Runtime>(win: &tauri::WebviewWindow<R>) -> (u32, u32) {
 
 /// Moves the window to the exact center when its real size is known and it
 /// isn't there yet.
-fn recenter<R: Runtime>(win: &tauri::WebviewWindow<R>, mon: &crate::core::wm::geometry::Rect) {
+fn recenter<R: Runtime>(
+    win: &tauri::WebviewWindow<R>,
+    mon: &crate::features::window_manager::geometry::Rect,
+) {
     let Ok(s) = win.outer_size() else { return };
     if s.width < 100 || s.height < 100 {
         return;
@@ -189,7 +196,7 @@ pub fn refocus<R: Runtime>(handle: &AppHandle<R>) {
 /// Wayland (no X11 connection) there is nothing to do.
 #[cfg(target_os = "linux")]
 fn force_focus_x11() -> Result<(), String> {
-    use crate::core::x11::{cardinals, connect, intern, send, sync, SOURCE_PAGER};
+    use crate::platform::x11::{cardinals, connect, intern, send, sync, SOURCE_PAGER};
     use x11rb::protocol::xproto::AtomEnum;
 
     let (conn, screen) = connect()?;
@@ -217,7 +224,7 @@ pub fn hide_window(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::wm::geometry::Rect;
+    use crate::features::window_manager::geometry::Rect;
 
     #[test]
     fn centers_on_the_given_monitor() {

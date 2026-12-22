@@ -38,7 +38,7 @@ beforeEach(() => {
         finish = r;
       });
     }
-    if (cmd === "calculate") return Promise.resolve(null);
+    if (cmd === "get_answer") return Promise.resolve(null);
     return Promise.resolve([]);
   });
 });

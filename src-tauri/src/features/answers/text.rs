@@ -1,4 +1,4 @@
-//! Small text helpers shared by the calculator handlers.
+//! Small text helpers shared by the answer handlers.
 
 /// Returns the rest of `s` after the first matching prefix.
 pub fn strip_any_prefix<'a>(s: &'a str, prefixes: &[&str]) -> Option<&'a str> {

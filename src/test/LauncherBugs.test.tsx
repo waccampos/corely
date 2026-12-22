@@ -57,7 +57,7 @@ beforeEach(() => {
         return Promise.resolve(files);
       case "get_clipboard_history":
         return Promise.resolve(clip);
-      case "calculate":
+      case "get_answer":
         return Promise.resolve(calc);
       case "open_path":
         return Promise.resolve(null);

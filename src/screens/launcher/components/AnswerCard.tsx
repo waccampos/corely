@@ -1,16 +1,16 @@
 import type { Ref } from "react";
 import { cn } from "@/lib/utils";
-import type { CalculatorEntry } from "@/types/launcher";
+import type { AnswerEntry } from "@/types/launcher";
 
-interface CalculatorCardProps {
-  item: CalculatorEntry;
+interface AnswerCardProps {
+  item: AnswerEntry;
   selected: boolean;
   onHover: () => void;
   onRun: () => void;
   ref?: Ref<HTMLDivElement>;
 }
 
-export function CalculatorCard({ item, selected, onHover, onRun, ref }: CalculatorCardProps) {
+export function AnswerCard({ item, selected, onHover, onRun, ref }: AnswerCardProps) {
   return (
     <div
       ref={ref}
@@ -30,7 +30,7 @@ export function CalculatorCard({ item, selected, onHover, onRun, ref }: Calculat
       <div className="flex-1 min-w-0 flex items-center gap-3">
         {item.color && (
           <div
-            data-testid="calc-swatch"
+            data-testid="answer-swatch"
             className="shrink-0 w-8 h-8 rounded-md border border-zinc-300 dark:border-zinc-700"
             style={{ background: item.color }}
           />

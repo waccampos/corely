@@ -1,6 +1,6 @@
 //! Color conversion: `#ff8800` → rgb, `rgb(…)` → hex, `hsl(…)` → hex.
 
-use super::{CalcResult, Kind};
+use super::{Answer, Kind};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Rgba {
@@ -160,7 +160,7 @@ fn parse_hsl(s: &str) -> Option<Rgba> {
     })
 }
 
-pub fn evaluate(query: &str) -> Option<CalcResult> {
+pub fn evaluate(query: &str) -> Option<Answer> {
     let q = query.trim();
     let (color, value, detail) = if let Some(c) = parse_hex(q) {
         (c, c.rgb(), c.hsl())
@@ -171,7 +171,7 @@ pub fn evaluate(query: &str) -> Option<CalcResult> {
     } else {
         return None;
     };
-    let mut r = CalcResult::new(Kind::Color, q, value).with_detail(detail);
+    let mut r = Answer::new(Kind::Color, q, value).with_detail(detail);
     r.color = Some(color.hex());
     Some(r)
 }

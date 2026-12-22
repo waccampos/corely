@@ -57,7 +57,7 @@ export function useRunItem({ query, setQuery, selected }: Options) {
       setQuery("");
       hideWindow();
     };
-    if (item.type === "calculator") {
+    if (item.type === "answer") {
       if (item.kind === "error") return;
       writeClipboard(item.value);
       finish();

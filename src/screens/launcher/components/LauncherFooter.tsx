@@ -5,7 +5,7 @@ import type { LauncherItem } from "@/types/launcher";
 function enterLabel(item: LauncherItem | undefined, confirming: boolean): string {
   if (!item) return "abrir";
   switch (item.type) {
-    case "calculator":
+    case "answer":
       return item.kind === "error" ? "—" : "copiar";
     case "clipboard":
       return "copiar";

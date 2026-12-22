@@ -8,7 +8,7 @@ mod colors;
 pub mod currency;
 mod dates;
 mod math;
-mod text;
+pub mod text;
 mod timezone;
 mod units_pt;
 
@@ -30,6 +30,8 @@ pub enum Kind {
     Date,
     Time,
     Color,
+    /// A message instead of an answer ("Não é possível dividir por zero").
+    Error,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -166,13 +168,13 @@ mod tests {
         let v = |q: &str| evaluate(q, &env()).map(|r| (r.kind, r.value));
         assert_eq!(v("time londres"), Some((Kind::Time, "13:30".into())));
         assert_eq!(v("time in londres"), Some((Kind::Time, "13:30".into())));
-        assert_eq!(v("50 dolar to real"), Some((Kind::Currency, "250.00 BRL".into())));
-        assert_eq!(v("50 dolar para real"), Some((Kind::Currency, "250.00 BRL".into())));
+        assert_eq!(v("50 dolar to real"), Some((Kind::Currency, "R$ 250,00".into())));
+        assert_eq!(v("50 dolar para real"), Some((Kind::Currency, "R$ 250,00".into())));
         // Portuguese units must not be captured by the date/time handlers.
         assert_eq!(v("2 horas em minutos"), Some((Kind::Math, "120 minutos".into())));
         assert_eq!(v("1 dia em horas"), Some((Kind::Math, "24 horas".into())));
         // "libras" + a weight unit is mass; "libras" alone is currency.
-        assert_eq!(v("10 libras em quilos"), Some((Kind::Math, "4.5359237 quilogramas".into())));
+        assert_eq!(v("10 libras em quilos"), Some((Kind::Math, "4,5359237 quilogramas".into())));
         assert_eq!(v("10 libras").map(|(k, _)| k), Some(Kind::Currency));
     }
 

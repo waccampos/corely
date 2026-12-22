@@ -1,5 +1,13 @@
 import { useApp } from "@/context/AppContext";
 import { Zap, SettingsIcon } from "@/icons";
+import { EXTENSIONS_DATA } from "@/data";
+
+/** Title shown for each screen: the extension's name as in the search. */
+export function screenTitle(screen: string): string {
+  if (screen === "launcher") return "Início";
+  if (screen === "settings") return "Configurações";
+  return EXTENSIONS_DATA.find((e) => e.screen === screen)?.name ?? screen;
+}
 
 export function Titlebar() {
   const { theme, accent, screen, setScreen, updateAvailable } = useApp();
@@ -20,7 +28,7 @@ export function Titlebar() {
           CORELY
         </span>
         <span className="text-zinc-500 text-[11px]">·</span>
-        <span className="text-zinc-500 text-[11px] font-mono">{screen}</span>
+        <span className="text-zinc-500 text-[11px]">{screenTitle(screen)}</span>
       </div>
       <button
         aria-label="Configurações"

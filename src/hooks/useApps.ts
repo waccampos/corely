@@ -8,6 +8,7 @@ export interface AppEntry {
   exec: string;
   icon: string | null;
   description: string | null;
+  keywords?: string[];
 }
 
 export interface SystemEntry {
@@ -17,6 +18,9 @@ export interface SystemEntry {
   exec: string;
   icon: string | null;
   description: string | null;
+  keywords?: string[];
+  /** Destructive: Enter must be pressed twice. */
+  confirm?: boolean;
 }
 
 export interface FileEntry {
@@ -35,6 +39,7 @@ export interface ExtensionEntry {
   emoji: string;
   color: string;
   screen?: string;
+  keywords?: string[];
 }
 
 export interface ClipboardEntry {
@@ -44,7 +49,7 @@ export interface ClipboardEntry {
   content: string;
 }
 
-export type CalcKind = "math" | "currency" | "date" | "time" | "color";
+export type CalcKind = "math" | "currency" | "date" | "time" | "color" | "error";
 
 /** Shape returned by the `calculate` Tauri command. */
 export interface CalcResult {

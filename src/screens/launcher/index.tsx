@@ -9,11 +9,14 @@ import { Search, X, ChevronRight } from "@/icons";
 import { cn } from "@/common/utils";
 import { ClipItem } from "../clipboard/types.clipboard";
 import { useExtensionActions } from "@/extensions/useExtensionActions";
+import { listen } from "@tauri-apps/api/event";
+import { clipMatches, fold, rank, scoreText, scoreWithSynonyms } from "./search";
 
 const SYSTEM_ICONS: Record<string, string> = {
   "system.shutdown": "🔴",
   "system.reboot": "🔄",
   "system.suspend": "💤",
+  "system.lock": "🔒",
   "system.volume.0": "🔇",
   "system.volume.10": "🔈",
   "system.volume.20": "🔈",
@@ -33,7 +36,39 @@ const CALC_GROUP: Record<CalcKind, string> = {
   date: "Data",
   time: "Fuso horário",
   color: "Cor",
+  error: "Calculadora",
 };
+
+/** Built-in entry so "configurações"/"settings" finds Corely's own settings. */
+const SETTINGS_ENTRY: ExtensionEntry = {
+  type: "extension",
+  id: "corely-settings",
+  name: "Configurações do Corely",
+  desc: "Tema, atalhos, extensões e preferências",
+  emoji: "⚙️",
+  color: "#71717a",
+  screen: "settings",
+  keywords: ["configuracoes", "settings", "preferencias", "preferences", "opcoes", "atalhos", "tema"],
+};
+
+/** What Enter does for the selected item, for the footer. */
+export function enterLabel(item: LauncherItem | undefined, confirming: boolean): string {
+  if (!item) return "abrir";
+  switch (item.type) {
+    case "calculator":
+      return item.kind === "error" ? "—" : "copiar";
+    case "clipboard":
+      return "copiar";
+    case "action":
+      return "executar";
+    case "system":
+      return confirming ? "confirmar" : item.name.toLowerCase();
+    case "file":
+      return item.isDir ? "abrir pasta" : "abrir arquivo";
+    default:
+      return "abrir";
+  }
+}
 
 export function LauncherScreen() {
   const { compact, showIcons, exts, setScreen, fileSearch, maxResults } = useApp();
@@ -44,13 +79,20 @@ export function LauncherScreen() {
   const [clipHistory, setClipHistory] = useState<ClipItem[]>([]);
   const [calc, setCalc] = useState<CalculatorEntry | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  /** System command waiting for a second Enter (power off, reboot…). */
+  const [confirming, setConfirming] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    invoke<ClipItem[]>("get_clipboard_history")
-      .then(setClipHistory)
-      .catch(() => {});
+    const load = () =>
+      invoke<ClipItem[]>("get_clipboard_history")
+        .then((h) => setClipHistory(Array.isArray(h) ? h : []))
+        .catch(() => {});
+    load();
+    // Copies made in other apps while the launcher is mounted.
+    const unlisten = listen("clipboard-updated", load).catch(() => () => {});
+    return () => { unlisten.then((fn) => fn()); };
   }, []);
 
   useEffect(() => {
@@ -111,21 +153,19 @@ export function LauncherScreen() {
     return () => { stale = true; };
   }, [query]);
 
-  const q = query.trim().toLowerCase();
+  const q = fold(query);
 
   const appFiltered = useMemo(() => {
     if (!q) return apps;
-    const matchedApps = apps.filter(
-      (a) =>
-        a.name.toLowerCase().includes(q) ||
-        ("description" in a ? a.description ?? "" : "").toLowerCase().includes(q)
-    );
-    return [...matchedApps, ...fileResults];
+    const extras = (a: LauncherItem): string[] =>
+      a.type === "app" || a.type === "system" ? [...(a.keywords ?? []), a.description ?? ""] : [];
+    const matched = rank(apps, (a) => scoreWithSynonyms(q, a.name, extras(a)), (a) => a.name);
+    return [...matched, ...fileResults];
   }, [q, apps, fileResults]);
 
-  const activeExtEntries = useMemo((): ExtensionEntry[] =>
-    exts
-      .filter((e) => e.enabled && (!q || e.name.toLowerCase().includes(q) || e.desc.toLowerCase().includes(q)))
+  const activeExtEntries = useMemo((): ExtensionEntry[] => {
+    const all: ExtensionEntry[] = exts
+      .filter((e) => e.enabled)
       .map((e) => ({
         type: "extension" as const,
         id: String(e.id),
@@ -134,14 +174,19 @@ export function LauncherScreen() {
         emoji: e.emoji,
         color: e.color,
         screen: e.screen,
-      })),
-    [exts, q]
-  );
+      }));
+    if (!q) return all;
+    // Descriptions only count from 3 letters and at word starts, so "tr"
+    // doesn't pull "Janelas" in through "cen-tr-alizar".
+    const score = (e: ExtensionEntry) =>
+      scoreWithSynonyms(q, e.name, [...(e.keywords ?? []), ...(q.length >= 3 ? [e.desc] : [])]);
+    return rank([...all, SETTINGS_ENTRY], score, (e) => e.name);
+  }, [exts, q]);
 
   const clipEntries = useMemo((): ClipboardEntry[] =>
     clipHistory
-      .filter((c) => !q || c.content.toLowerCase().includes(q))
-      .slice(0, 5)
+      .filter((c) => clipMatches(q, c.content))
+      .slice(0, q ? 3 : 5)
       .map((c) => ({
         type: "clipboard" as const,
         id: String(c.id),
@@ -168,7 +213,7 @@ export function LauncherScreen() {
     const g: Record<string, LauncherItem[]> = {};
     // "auto" groups (exact keyword hits) yield to apps whose name starts with
     // the query: typing "sig" must still launch Sigil.
-    const appClaimsQuery = !!q && (buckets["Aplicativos"] ?? []).some((a) => a.name.toLowerCase().startsWith(q));
+    const appClaimsQuery = !!q && (buckets["Aplicativos"] ?? []).some((a) => scoreText(q, a.name) === 0);
     const autoOnTop = appClaimsQuery ? [] : extActions.auto;
     const autoBelow = appClaimsQuery ? extActions.auto : [];
 
@@ -179,14 +224,20 @@ export function LauncherScreen() {
     for (const cat of ["Sistema", "Pastas", "Arquivos"] as const) {
       if (buckets[cat]) g[cat] = buckets[cat].slice(0, maxResults);
     }
-    if (clipEntries.length > 0) g["Clipboard"] = clipEntries.slice(0, maxResults);
     for (const grp of [...autoBelow, ...extActions.bottom]) g[grp.title] = grp.items.slice(0, maxResults);
+    // Last: copied text never takes Enter from a command or an action.
+    if (clipEntries.length > 0) g["Clipboard"] = clipEntries.slice(0, maxResults);
     return g;
   }, [q, calc, extActions, appFiltered, activeExtEntries, clipEntries, maxResults]);
 
   const allFiltered = useMemo(() => Object.values(groups).flat(), [groups]);
 
-  useEffect(() => setSelected(0), [query]);
+  useEffect(() => {
+    setSelected(0);
+    setActionError(null);
+    setConfirming(null);
+  }, [query]);
+  useEffect(() => setConfirming(null), [selected]);
 
   useEffect(() => {
     if (!actionError) return;
@@ -209,19 +260,35 @@ export function LauncherScreen() {
       if (item.screen) setScreen(item.screen as Parameters<typeof setScreen>[0]);
       return;
     }
-    if (item.type === "calculator") {
-      invoke("write_clipboard", { text: item.value });
+    // Done: hide and start fresh next time (no "desligar" left selected).
+    const finish = () => {
+      setQuery("");
       invoke("hide_window");
+    };
+    if (item.type === "calculator") {
+      if (item.kind === "error") return;
+      invoke("write_clipboard", { text: item.value });
+      finish();
       return;
     }
     if (item.type === "clipboard") {
       invoke("write_clipboard", { text: item.content });
-      invoke("hide_window");
+      finish();
       return;
     }
-    const exec = item.type === "file" ? item.path : (item as { exec: string }).exec;
-    invoke("launch_app", { id: item.id, exec });
-    invoke("hide_window");
+    if (item.type === "file") {
+      // Opened with the default app, never executed.
+      invoke("open_path", { path: item.path })
+        .then(finish)
+        .catch((e) => setActionError(`Falha: ${String(e)}`));
+      return;
+    }
+    if (item.type === "system" && item.confirm && confirming !== item.id) {
+      setConfirming(item.id);
+      return;
+    }
+    invoke("launch_app", { id: item.id, exec: item.exec });
+    finish();
   };
 
   const handleKey = useLauncherKeys({
@@ -254,7 +321,6 @@ export function LauncherScreen() {
             <X size={14} />
           </button>
         )}
-        <Kbd>⌘K</Kbd>
       </div>
 
       <div className="flex-1 overflow-y-auto pb-2">
@@ -316,8 +382,11 @@ export function LauncherScreen() {
                         <div className="min-w-0">
                           <div
                             className={cn(
-                              "text-xl font-semibold font-mono truncate",
-                              sel ? "text-[var(--accent-color)]" : "text-zinc-800 dark:text-zinc-100"
+                              "font-semibold font-mono break-words",
+                              item.value.length > 22 ? "text-base" : "text-xl",
+                              item.kind === "error"
+                                ? "text-red-500"
+                                : sel ? "text-[var(--accent-color)]" : "text-zinc-800 dark:text-zinc-100"
                             )}
                           >
                             {item.value}
@@ -327,7 +396,7 @@ export function LauncherScreen() {
                           )}
                         </div>
                       </div>
-                      {sel && <span className="text-[10px] text-zinc-500 shrink-0">↵ copiar</span>}
+                      {sel && item.kind !== "error" && <span className="text-[10px] text-zinc-500 shrink-0">↵ copiar</span>}
                     </div>
                   );
                 }
@@ -348,7 +417,7 @@ export function LauncherScreen() {
                   >
                     {item.type === "action" ? (
                       <div
-                        className="shrink-0 flex items-center justify-center rounded-lg bg-zinc-200 dark:bg-zinc-800 text-base"
+                        className="shrink-0 flex items-center justify-center rounded-lg bg-zinc-200 dark:bg-zinc-800 text-base text-zinc-800 dark:text-zinc-100"
                         style={{ width: iconSize, height: iconSize }}
                       >
                         {item.icon}
@@ -387,7 +456,9 @@ export function LauncherScreen() {
                             : "text-zinc-600 dark:text-zinc-100"
                         )}
                       >
-                        {item.name}
+                        {item.type === "system" && confirming === item.id
+                          ? `${item.name}? Pressione Enter de novo para confirmar`
+                          : item.name}
                       </div>
                       {!compact && subtitle && (
                         <div className="text-xs text-zinc-500 truncate mt-0.5">
@@ -406,7 +477,7 @@ export function LauncherScreen() {
 
       <div className="h-9 border-t border-zinc-200 dark:border-zinc-800 flex items-center px-4 gap-4 shrink-0">
         {(
-          [["↑↓", "navegar"], ["↵", "abrir"], ["Esc", "limpar"]] as const
+          [["↑↓", "navegar"], ["↵", enterLabel(allFiltered[selected], confirming !== null)], ["Esc", query ? "limpar" : "fechar"]] as const
         ).map(([k, l]) => (
           <div key={k} className="flex items-center gap-1.5">
             <Kbd>{k}</Kbd>
@@ -420,7 +491,7 @@ export function LauncherScreen() {
           </span>
         )}
         <span className="text-[10px] text-zinc-600 font-mono">
-          {allFiltered.length} resultados
+          {allFiltered.length} {allFiltered.length === 1 ? "resultado" : "resultados"}
         </span>
       </div>
     </div>

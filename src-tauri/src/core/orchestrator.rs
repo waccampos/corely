@@ -4,6 +4,8 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
+use crate::core::calculator::text::fold;
+
 #[derive(Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum LauncherItem {
@@ -30,6 +32,8 @@ pub struct App {
     pub exec: String,
     pub icon: Option<String>,
     pub description: Option<String>,
+    /// Extra search terms: generic name, desktop-file keywords, executable.
+    pub keywords: Vec<String>,
 }
 
 impl App {
@@ -46,6 +50,7 @@ impl App {
             exec,
             icon,
             description,
+            keywords: Vec::new(),
         }
     }
 }
@@ -58,6 +63,9 @@ pub struct SystemCommand {
     pub exec: String,
     pub icon: Option<String>,
     pub description: Option<String>,
+    pub keywords: Vec<String>,
+    /// Destructive (power off, reboot…): the launcher asks before running it.
+    pub confirm: bool,
 }
 
 impl SystemCommand {
@@ -68,6 +76,8 @@ impl SystemCommand {
             exec,
             icon: None,
             description: None,
+            keywords: Vec::new(),
+            confirm: false,
         }
     }
 }
@@ -110,7 +120,7 @@ pub struct FileEntry {
 
 impl Orchestrator for FileEntry {
     fn execute(&self) {
-        let _ = std::process::Command::new("xdg-open").arg(&self.path).spawn();
+        let _ = open_path(self.path.clone());
     }
 }
 
@@ -137,7 +147,7 @@ fn walk_search(dir: &Path, query: &str, depth: usize, results: &mut Vec<Launcher
         if is_dir && SKIP_DIRS.contains(&name.as_str()) {
             continue;
         }
-        if name.to_lowercase().contains(query) {
+        if fold(&name).contains(query) {
             let path_str = path.to_string_lossy().to_string();
             results.push(LauncherItem::File(FileEntry {
                 id: path_str.clone(),
@@ -154,8 +164,8 @@ fn walk_search(dir: &Path, query: &str, depth: usize, results: &mut Vec<Launcher
 
 #[tauri::command]
 pub fn search_files(query: String) -> Vec<LauncherItem> {
-    let q = query.trim().to_lowercase();
-    if q.len() < 2 {
+    let q = fold(query.trim());
+    if q.chars().count() < 2 {
         return vec![];
     }
     let home = std::env::var("HOME").unwrap_or_default();
@@ -169,6 +179,7 @@ fn get_system_commands() -> Vec<LauncherItem> {
         ("system.shutdown", "Desligar", "systemctl poweroff"),
         ("system.reboot", "Reiniciar", "systemctl reboot"),
         ("system.suspend", "Suspender", "systemctl suspend"),
+        ("system.lock", "Bloquear tela", "loginctl lock-session"),
         (
             "system.volume.0",
             "Mutar volume",
@@ -227,7 +238,18 @@ fn get_system_commands() -> Vec<LauncherItem> {
     ]
     .into_iter()
     .map(|(id, name, exec)| {
-        LauncherItem::System(SystemCommand::new(id.into(), name.into(), exec.into()))
+        let mut cmd = SystemCommand::new(id.into(), name.into(), exec.into());
+        let (keywords, confirm): (&[&str], bool) = match id {
+            "system.shutdown" => (&["shutdown", "power off", "desligar computador", "encerrar"], true),
+            "system.reboot" => (&["reboot", "restart", "reiniciar computador"], true),
+            "system.suspend" => (&["suspend", "sleep", "dormir", "hibernar"], true),
+            "system.lock" => (&["lock", "lock screen", "bloquear", "travar tela"], false),
+            _ if id.starts_with("system.volume.") => (&["volume", "som", "audio", "sound"], false),
+            _ => (&[], false),
+        };
+        cmd.keywords = keywords.iter().map(|k| k.to_string()).collect();
+        cmd.confirm = confirm;
+        LauncherItem::System(cmd)
     })
     .collect()
 }
@@ -251,8 +273,22 @@ pub fn get_apps() -> Vec<LauncherItem> {
 
             let exec = info.executable().to_string_lossy().to_string();
             let icon = info.icon().as_ref().and_then(resolve_icon_from_gio);
+            let description = info.description().map(|d| d.to_string()).filter(|d| !d.is_empty());
 
-            Some(LauncherItem::App(App::new(id, name, exec, icon, None)))
+            let mut keywords: Vec<String> = Vec::new();
+            if let Ok(desktop) = info.clone().downcast::<gio::DesktopAppInfo>() {
+                if let Some(g) = desktop.generic_name() {
+                    keywords.push(g.to_string());
+                }
+                keywords.extend(desktop.keywords().iter().map(|k| k.to_string()));
+            }
+            if let Some(bin) = Path::new(&exec).file_name().and_then(|b| b.to_str()) {
+                keywords.push(bin.to_string());
+            }
+
+            let mut app = App::new(id, name, exec, icon, description);
+            app.keywords = keywords;
+            Some(LauncherItem::App(app))
         })
         .collect();
 
@@ -262,7 +298,7 @@ pub fn get_apps() -> Vec<LauncherItem> {
 #[tauri::command]
 pub fn get_items() -> Vec<LauncherItem> {
     let mut items: Vec<LauncherItem> = get_apps().into_iter().collect();
-    items.sort_by(|a, b| a.name().to_lowercase().cmp(&b.name().to_lowercase()));
+    items.sort_by_key(|a| a.name().to_lowercase());
 
     items.extend(get_system_commands());
 
@@ -272,24 +308,23 @@ pub fn get_items() -> Vec<LauncherItem> {
 #[tauri::command]
 pub fn launch_app(id: String, exec: String) {
     if id.starts_with("system.") {
-        SystemCommand {
-            id,
-            name: String::new(),
-            exec,
-            icon: None,
-            description: None,
-        }
-        .execute();
+        SystemCommand::new(id, String::new(), exec).execute();
     } else {
-        App {
-            id,
-            name: String::new(),
-            exec,
-            icon: None,
-            description: None,
-        }
-        .execute();
+        App::new(id, String::new(), exec, None, None).execute();
     }
+}
+
+/// Opens a file or folder with its default application. Never executes it,
+/// even when it has the executable bit.
+#[tauri::command]
+pub fn open_path(path: String) -> Result<(), String> {
+    let p = Path::new(&path);
+    if !p.exists() {
+        return Err(format!("Arquivo não encontrado: {path}"));
+    }
+    let uri = gio::File::for_path(p).uri();
+    gio::AppInfo::launch_default_for_uri(&uri, gio::AppLaunchContext::NONE)
+        .map_err(|e| format!("Não foi possível abrir {}: {e}", p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()))
 }
 
 fn resolve_icon_from_gio(icon: &gio::Icon) -> Option<String> {
@@ -385,4 +420,43 @@ fn icon_to_data_url(path: String) -> Option<String> {
     use base64::Engine;
     let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
     Some(format!("data:{mime};base64,{b64}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_search_ignores_accents() {
+        let dir = std::env::temp_dir().join(format!("corely-fold-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("girafa relatório.txt"), "").unwrap();
+        let mut out = Vec::new();
+        walk_search(&dir, &fold("girafa relatorio"), 2, &mut out);
+        assert_eq!(out.len(), 1);
+        let mut out = Vec::new();
+        walk_search(&dir, &fold("RELATÓRIO"), 2, &mut out);
+        assert_eq!(out.len(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn open_path_refuses_missing_files() {
+        assert!(open_path("/nao/existe/arquivo.txt".into()).unwrap_err().contains("não encontrado"));
+    }
+
+    #[test]
+    fn destructive_system_commands_need_confirmation() {
+        let cmds = get_system_commands();
+        let confirm = |id: &str| cmds.iter().find_map(|c| match c {
+            LauncherItem::System(s) if s.id == id => Some(s.confirm),
+            _ => None,
+        });
+        assert_eq!(confirm("system.shutdown"), Some(true));
+        assert_eq!(confirm("system.reboot"), Some(true));
+        assert_eq!(confirm("system.suspend"), Some(true));
+        assert_eq!(confirm("system.volume.50"), Some(false));
+        assert_eq!(confirm("system.lock"), Some(false));
+    }
 }

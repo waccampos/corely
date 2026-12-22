@@ -13,6 +13,7 @@ pub fn run() {
             core::orchestrator::get_items,
             core::orchestrator::launch_app,
             core::orchestrator::search_files,
+            core::orchestrator::open_path,
             core::commands::hide_window,
             core::calculator::calculate,
             core::processes::find_processes,

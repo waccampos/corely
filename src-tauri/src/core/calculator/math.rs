@@ -138,6 +138,73 @@ fn same_text(a: &str, b: &str) -> bool {
     strip(a).eq_ignore_ascii_case(&strip(b))
 }
 
+/// Max decimals shown for approximate results ("aprox. 27,7778").
+const APPROX_DECIMALS: usize = 4;
+
+/// Brazilian presentation of a fend answer: "approx." → "aprox.",
+/// approximate decimals rounded, and a comma as the decimal separator.
+/// Hex/binary/octal literals are left untouched.
+pub fn present(value: &str, comma_input: bool) -> String {
+    let (approx, rest) = match value.trim().strip_prefix("approx.") {
+        Some(r) => (true, r.trim_start()),
+        None => (false, value.trim()),
+    };
+    let prefix = if approx { "aprox. " } else { "" };
+    if ["0x", "0b", "0o"].iter().any(|p| rest.contains(p)) {
+        return format!("{prefix}{rest}");
+    }
+    let dec = if comma_input { ',' } else { '.' };
+    let chars: Vec<char> = rest.chars().collect();
+    let mut out = String::with_capacity(rest.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let starts_number = c.is_ascii_digit() && (i == 0 || !chars[i - 1].is_alphanumeric());
+        if !starts_number {
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < chars.len() && chars[i].is_ascii_digit() {
+            i += 1;
+        }
+        let int_part: String = chars[start..i].iter().collect();
+        if i + 1 < chars.len() && chars[i] == dec && chars[i + 1].is_ascii_digit() {
+            let fs = i + 1;
+            i = fs;
+            while i < chars.len() && chars[i].is_ascii_digit() {
+                i += 1;
+            }
+            let mut frac: String = chars[fs..i].iter().collect();
+            if approx && frac.len() > APPROX_DECIMALS {
+                let n: f64 = format!("{int_part}.{frac}").parse().unwrap_or(0.0);
+                let rounded = format!("{n:.APPROX_DECIMALS$}");
+                let (ip, fp) = rounded.split_once('.').unwrap_or((&rounded, ""));
+                frac = fp.trim_end_matches('0').to_string();
+                out.push_str(ip);
+            } else {
+                out.push_str(&int_part);
+            }
+            if !frac.is_empty() {
+                out.push(',');
+                out.push_str(&frac);
+            }
+        } else {
+            out.push_str(&int_part);
+        }
+    }
+    format!("{prefix}{out}")
+}
+
+/// fend's full (non-preview) evaluation error for `expr`, if any.
+fn eval_error(expr: &str, comma: bool) -> Option<String> {
+    let mut ctx = Context::new();
+    ctx.set_decimal_separator_style(if comma { DecimalSeparatorStyle::Comma } else { DecimalSeparatorStyle::Dot });
+    let deadline = Deadline(Instant::now() + EVAL_BUDGET);
+    fend_core::evaluate_with_interrupt(expr, &mut ctx, &deadline).err()
+}
+
 pub fn evaluate(query: &str) -> Option<CalcResult> {
     if !should_attempt(query) {
         return None;
@@ -158,7 +225,11 @@ pub fn evaluate(query: &str) -> Option<CalcResult> {
                 return None;
             }
             let value = if translated.is_some() { units_pt::localize_output(&value) } else { value };
+            let value = present(&value.replacen("aprox.", "approx.", 1), comma);
             return Some(CalcResult::new(Kind::Math, shown, value));
+        }
+        if eval_error(attempt, comma).is_some_and(|e| e.contains("division by zero")) {
+            return Some(CalcResult::new(Kind::Error, shown, "Não é possível dividir por zero"));
         }
         let trimmed = attempt.trim_end_matches([' ', '+', '-', '*', '/', '^', '(', ',', '.', '=']);
         if trimmed == attempt || trimmed.is_empty() {
@@ -178,6 +249,26 @@ mod tests {
     }
 
     #[test]
+    fn brazilian_presentation() {
+        assert_eq!(val("100 km/h to m/s").as_deref(), Some("aprox. 27,7778 m / s"));
+        assert_eq!(val("1/3").as_deref(), Some("aprox. 0,3333"));
+        assert_eq!(val("1/4").as_deref(), Some("0,25"));
+        assert_eq!(val("2^0.5").as_deref(), Some("aprox. 1,4142"));
+        assert_eq!(val("100 km por hora em metros por segundo").as_deref(), Some("aprox. 27,7778 metros / segundo"));
+        assert_eq!(present("approx. 2.00001", false), "aprox. 2");
+        assert_eq!(present("0x1f", false), "0x1f");
+    }
+
+    #[test]
+    fn division_by_zero_explains() {
+        for q in ["1/0", "5 / (2-2)", "0/0"] {
+            let r = evaluate(q).unwrap();
+            assert_eq!(r.kind, Kind::Error, "{q}");
+            assert_eq!(r.value, "Não é possível dividir por zero");
+        }
+    }
+
+    #[test]
     fn basic_math() {
         assert_eq!(val("2+2").as_deref(), Some("4"));
         assert_eq!(val("(3 + 4) * 2").as_deref(), Some("14"));
@@ -190,7 +281,7 @@ mod tests {
         assert_eq!(val("3x4").as_deref(), Some("12"));
         assert_eq!(val("3 x 4").as_deref(), Some("12"));
         assert_eq!(val("6×7").as_deref(), Some("42"));
-        assert_eq!(val("10÷4").as_deref(), Some("2.5"));
+        assert_eq!(val("10÷4").as_deref(), Some("2,5"));
     }
 
     #[test]

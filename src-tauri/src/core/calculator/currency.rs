@@ -250,9 +250,24 @@ fn split_amount(result: &str, comma: bool) -> Option<(f64, String)> {
     Some((normalized.parse().ok()?, unit.to_string()))
 }
 
-fn money(v: f64, comma: bool) -> String {
+fn money(v: f64) -> String {
     let decimals = if v.abs() >= 1.0 || v == 0.0 { 2 } else { 4 };
-    format_number(v, decimals, comma)
+    format_number(v, decimals, true)
+}
+
+/// Brazilian style: "R$ 283,72", "US$ 10,00", "€ 5,40"; other codes trail.
+fn with_currency(v: f64, code: &str) -> String {
+    let symbol = match code {
+        "BRL" => Some("R$"),
+        "USD" => Some("US$"),
+        "EUR" => Some("€"),
+        "GBP" => Some("£"),
+        _ => None,
+    };
+    match symbol {
+        Some(sym) => format!("{sym} {}", money(v)),
+        None => format!("{} {code}", money(v)),
+    }
 }
 
 fn age_human(secs: i64) -> String {
@@ -281,16 +296,10 @@ pub fn evaluate(rw: &Rewrite, snapshot: &Arc<Snapshot>, now: i64) -> Option<Calc
     let handler = RateHandler(snapshot.clone());
     let raw = math::eval_raw(&rw.expr, rw.comma, |ctx| ctx.set_exchange_rate_handler_v2(handler))?;
     let (amount, unit) = split_amount(&raw, rw.comma)?;
-    let value = format!("{} {}", money(amount, rw.comma), unit);
+    let value = with_currency(amount, &unit);
 
     let rate = snapshot.rates.get(&rw.to)? / snapshot.rates.get(&rw.from)?;
-    let detail = format!(
-        "1 {} = {} {} · {}",
-        rw.from,
-        money(rate, rw.comma),
-        rw.to,
-        freshness(snapshot, now)
-    );
+    let detail = format!("1 {} = {} · {}", rw.from, with_currency(rate, &rw.to), freshness(snapshot, now));
     Some(CalcResult::new(Kind::Currency, rw.expr.clone(), value).with_detail(detail))
 }
 
@@ -491,28 +500,34 @@ mod tests {
     #[test]
     fn converts_with_rates_and_marks_them_current() {
         let r = convert("50 usd em brl", now().timestamp() - 30);
-        assert_eq!(r.value, "250.00 BRL");
+        assert_eq!(r.value, "R$ 250,00");
         assert_eq!(r.kind, Kind::Currency);
-        assert_eq!(r.detail.as_deref(), Some("1 USD = 5.00 BRL · cotação atual · test"));
+        assert_eq!(r.detail.as_deref(), Some("1 USD = R$ 5,00 · cotação atual · test"));
     }
 
     #[test]
     fn stale_rates_say_how_old_they_are() {
         let r = convert("10 eur", now().timestamp() - 3 * 3600);
-        assert_eq!(r.value, "62.50 BRL");
+        assert_eq!(r.value, "R$ 62,50");
         assert!(r.detail.unwrap().ends_with("cotação de 3 h atrás · sem conexão"));
     }
 
     #[test]
     fn brazilian_formatting_follows_the_input() {
         let r = convert("1.000,50 brl em usd", now().timestamp());
-        assert_eq!(r.value, "200,10 USD");
-        assert_eq!(r.detail.as_deref(), Some("1 BRL = 0,2000 USD · cotação atual · test"));
+        assert_eq!(r.value, "US$ 200,10");
+        assert_eq!(r.detail.as_deref(), Some("1 BRL = US$ 0,2000 · cotação atual · test"));
+    }
+
+    #[test]
+    fn other_currencies_keep_their_code() {
+        assert_eq!(with_currency(1234.5, "JPY"), "1.234,50 JPY");
+        assert_eq!(with_currency(0.5, "EUR"), "€ 0,5000");
     }
 
     #[test]
     fn arithmetic_across_currencies() {
-        assert_eq!(convert("10 usd + 8 eur em brl", now().timestamp()).value, "100.00 BRL");
+        assert_eq!(convert("10 usd + 8 eur em brl", now().timestamp()).value, "R$ 100,00");
     }
 
     #[test]

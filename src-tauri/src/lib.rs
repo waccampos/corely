@@ -12,10 +12,10 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .manage(features::answers::currency::CurrencyState::default())
         .invoke_handler(tauri::generate_handler![
-            features::launcher::get_items,
-            features::launcher::launch_app,
-            features::launcher::search_files,
-            features::launcher::open_path,
+            features::launcher::commands::get_items,
+            features::launcher::commands::launch_app,
+            features::launcher::commands::search_files,
+            features::launcher::commands::open_path,
             platform::window::hide_window,
             features::answers::get_answer,
             features::processes::find_processes,

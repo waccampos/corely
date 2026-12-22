@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { isNavKey, isTextField, nextIndex, wrapped } from "@/lib/navigation";
+import { focusable, isNavKey, isTextField, nextIndex, wrapped } from "@/lib/navigation";
 
 interface Options {
   /** The only navigation of the screen: arrows work even with nothing focused. */
@@ -12,16 +12,13 @@ interface Options {
   onEscape?: () => void;
 }
 
-const FOCUSABLE = 'button, input, textarea, a[href], [tabindex="0"]';
 const LINE = 40;
 
 const order = (el: HTMLElement) => Number(el.dataset.navOrder ?? 0);
 
 /** Focusable elements by visual row: `data-nav-row` groups, else one each. */
 function rowsOf(root: HTMLElement): HTMLElement[][] {
-  const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)]
-    .filter((el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0)
-    .sort((a, b) => order(a) - order(b));
+  const items = focusable(root).sort((a, b) => order(a) - order(b));
   const rows: HTMLElement[][] = [];
   let lastGroup: Element | null = null;
   for (const el of items) {

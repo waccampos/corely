@@ -80,6 +80,12 @@ export function isTextField(el: Element | null): el is HTMLInputElement | HTMLTe
   );
 }
 
+/** Elements inside `root` that can receive the focus from the keyboard. */
+export const focusable = (root: ParentNode) =>
+  [...root.querySelectorAll<HTMLElement>('button, input, textarea, a[href], [tabindex="0"]')].filter(
+    (el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0,
+  );
+
 /** Keys that change the text of a field. */
 export const isTypingKey = (e: KeyboardEvent) =>
   !e.ctrlKey && !e.altKey && !e.metaKey && (e.key.length === 1 || e.key === "Backspace");

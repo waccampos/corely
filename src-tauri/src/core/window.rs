@@ -17,15 +17,44 @@ pub fn init(app: &App) -> Result<()> {
     Ok(())
 }
 
+/// Shortcut behaviour: hide when the launcher is open and focused,
+/// otherwise show it.
+pub fn toggle<R: Runtime>(handle: &AppHandle<R>) {
+    let open = handle
+        .get_webview_window("main")
+        .is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
+    if open {
+        if let Some(w) = handle.get_webview_window("main") {
+            let _ = w.hide();
+        }
+    } else {
+        show(handle);
+    }
+}
+
+/// Top-left that centers a `size` window on `monitor`.
+pub fn centered_position(monitor: &crate::core::wm::geometry::Rect, w: u32, h: u32) -> (i32, i32) {
+    (
+        monitor.x + (monitor.w.saturating_sub(w) / 2) as i32,
+        monitor.y + (monitor.h.saturating_sub(h) / 2) as i32,
+    )
+}
+
 pub fn show<R: Runtime>(handle: &AppHandle<R>) {
     // Before we take focus: the window-manager actions act on this one.
     crate::core::wm::remember_active_window();
+    // Center on the monitor of the window the user was working in.
+    let monitor = crate::core::wm::launcher_monitor();
     let inner = handle.clone();
     let result = handle.run_on_main_thread(move || {
         let Some(win) = inner.get_webview_window("main") else {
             eprintln!("[window] get_webview_window('main') returned None");
             return;
         };
+        if let (Some(mon), Ok(size)) = (monitor, win.outer_size()) {
+            let (x, y) = centered_position(&mon, size.width, size.height);
+            let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+        }
         if let Err(e) = win.show() {
             eprintln!("[window] show() failed: {e}");
         }
@@ -42,21 +71,26 @@ pub fn show<R: Runtime>(handle: &AppHandle<R>) {
     // source=1 (application). We retry after 80 ms — giving the WM time to map
     // the window — using source=2 (pager), which most WMs honour unconditionally.
     // On Wayland, connect() returns Err and the function is a no-op.
+    // The request can still be lost (quick reopen, busy WM), so retry while
+    // the launcher is visible but not focused.
     #[cfg(target_os = "linux")]
     {
         let handle2 = handle.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(80));
-            let handle3 = handle2.clone();
-            let _ = handle2.run_on_main_thread(move || {
-                let visible = handle3
+            for delay in [80u64, 150, 250, 400] {
+                std::thread::sleep(Duration::from_millis(delay));
+                let (visible, focused) = handle2
                     .get_webview_window("main")
-                    .and_then(|w| w.is_visible().ok())
-                    .unwrap_or(false);
-                if visible {
-                    force_focus_x11();
+                    .map(|w| (w.is_visible().unwrap_or(false), w.is_focused().unwrap_or(false)))
+                    .unwrap_or((false, false));
+                if !visible || focused {
+                    break;
                 }
-            });
+                force_focus_x11();
+                if let Some(w) = handle2.get_webview_window("main") {
+                    let _ = w.set_focus();
+                }
+            }
         });
     }
 }
@@ -129,8 +163,24 @@ fn focus_x11_inner() -> Option<()> {
             event,
         );
         let _ = conn.flush();
+        // Wait for the server to process it before dropping the connection.
+        let _ = conn.get_input_focus().ok()?.reply();
         return Some(());
     }
 
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::wm::geometry::Rect;
+
+    #[test]
+    fn centers_on_the_given_monitor() {
+        let right = Rect::new(1920, 0, 1920, 1080);
+        assert_eq!(centered_position(&right, 920, 580), (1920 + 500, 250));
+        // Window bigger than the monitor: pinned to its corner.
+        assert_eq!(centered_position(&Rect::new(0, 0, 800, 600), 920, 580), (0, 10));
+    }
 }

@@ -249,8 +249,37 @@ pub fn apply(action: Action) -> Result<(), String> {
     }
     // Give focus back to the window that was arranged.
     send(&conn, root, win, atoms.active, [SOURCE_PAGER, 0, 0, 0, 0])?;
+    sync(&conn)
+}
+
+/// Round-trip to the server: makes sure every request sent so far was
+/// processed before the connection is dropped (otherwise X may discard
+/// them, which made actions fail ~40% of the time).
+fn sync(conn: &RustConnection) -> Result<(), String> {
     conn.flush().map_err(err)?;
+    conn.get_input_focus().map_err(err)?.reply().map_err(err)?;
     Ok(())
+}
+
+/// Monitor where the launcher should appear: the one holding the window
+/// that was focused before it, else the one under the mouse pointer.
+pub fn launcher_monitor() -> Option<Rect> {
+    let (conn, screen_num) = RustConnection::connect(None).ok()?;
+    let screen = conn.setup().roots[screen_num].clone();
+    let root = screen.root;
+    let mons = monitors(&conn, root, &screen);
+    let prev = *PREVIOUS.lock().unwrap();
+    if let Some(win) = prev {
+        if let Ok(atoms) = Atoms::new(&conn) {
+            let ext = extents(&conn, win, atoms.frame_extents);
+            if let Ok(rect) = outer_rect(&conn, root, win, &ext) {
+                return pick_monitor(&mons, &rect);
+            }
+        }
+    }
+    let ptr = conn.query_pointer(root).ok()?.reply().ok()?;
+    let at = Rect::new(ptr.root_x as i32, ptr.root_y as i32, 1, 1);
+    pick_monitor(&mons, &at)
 }
 
 #[cfg(test)]
@@ -287,6 +316,26 @@ mod tests {
         let before = outer_rect(&conn, screen.root, win, &ext).unwrap();
         let monitor = pick_monitor(&monitors(&conn, screen.root, &screen), &before).unwrap();
 
+        // Alternate halves: every single request must land (the connection
+        // used to drop pending requests).
+        let area = usable_area(&monitor, &workareas(&conn, screen.root, &atoms));
+        for i in 0..10 {
+            let (action, x) = if i % 2 == 0 {
+                (Action::RightHalf, area.x + (area.w / 2) as i32)
+            } else {
+                (Action::LeftHalf, area.x)
+            };
+            apply(action).unwrap();
+            let mut landed = false;
+            for _ in 0..40 {
+                std::thread::sleep(Duration::from_millis(25));
+                if outer_rect(&conn, screen.root, win, &ext).is_ok_and(|r| r.x == x) {
+                    landed = true;
+                    break;
+                }
+            }
+            assert!(landed, "attempt {i}: {action:?} didn't land");
+        }
         apply(Action::LeftHalf).unwrap();
         std::thread::sleep(Duration::from_millis(500));
         let after = outer_rect(&conn, screen.root, win, &ext).unwrap();
@@ -295,7 +344,6 @@ mod tests {
         let _ = &ext;
 
         eprintln!("monitor {monitor:?} before {before:?} after {after:?} ext {ext:?}");
-        let area = usable_area(&monitor, &workareas(&conn, screen.root, &atoms));
         assert_eq!((after.x, after.y), (area.x, area.y), "snapped to the usable area's corner");
         assert_eq!(after.h, area.h);
         let half = monitor.w / 2;

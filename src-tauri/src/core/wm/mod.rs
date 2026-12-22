@@ -15,6 +15,15 @@ pub fn remember_active_window() {
     }
 }
 
+/// Monitor rectangle (physical pixels) for placing the launcher.
+pub fn launcher_monitor() -> Option<geometry::Rect> {
+    #[cfg(target_os = "linux")]
+    if x11::unsupported_reason().is_none() {
+        return x11::launcher_monitor();
+    }
+    None
+}
+
 #[tauri::command]
 pub async fn window_action(app: tauri::AppHandle, action: Action) -> Result<(), String> {
     #[cfg(target_os = "linux")]

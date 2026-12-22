@@ -151,8 +151,7 @@ fn register_open_corely<R: tauri::Runtime>(
         .global_shortcut()
         .on_shortcut(shortcut, |app, _, event| {
             if event.state() == ShortcutState::Pressed {
-                eprintln!("[shortcut] fired → show_on_primary");
-                crate::core::window::show(app);
+                crate::core::window::toggle(app);
             }
         })
 }
@@ -197,7 +196,7 @@ pub fn save_shortcut(app: tauri::AppHandle, index: usize, keys: Vec<String>) -> 
             app.global_shortcut()
                 .on_shortcut(new_sc, |app, _, event| {
                     if event.state() == ShortcutState::Pressed {
-                        crate::core::window::show(app);
+                        crate::core::window::toggle(app);
                     }
                 })
                 .map_err(|e| e.to_string())?;

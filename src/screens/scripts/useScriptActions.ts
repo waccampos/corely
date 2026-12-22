@@ -10,6 +10,7 @@ import {
   listScripts,
   matchScripts,
   publishRun,
+  requestScriptSelection,
   runScript,
   succeeded,
   withRunGuard,
@@ -69,7 +70,8 @@ export function useScriptActions(query: string, enabled = true): ActionGroup[] {
     const matches = matchScripts(scripts, query);
     if (matches.length === 0) return [];
     const toItem = ({ script, argument }: (typeof matches)[number]): ActionEntry => {
-      const hint = script.argument && !argument ? ` · digite "${script.title} <${script.argument}>"` : "";
+      const needsArgument = Boolean(script.argument) && !argument;
+      const hint = needsArgument ? ` · Enter pede o argumento (${script.argument})` : "";
       const withArg = argument ? ` · argumento: ${argument}` : "";
       return {
         type: "action",
@@ -77,7 +79,10 @@ export function useScriptActions(query: string, enabled = true): ActionGroup[] {
         icon: script.icon ?? "📜",
         name: script.title,
         subtitle: `${script.description ?? script.fileName}${withArg}${hint}`,
-        run: () => executeScript(script, argument, () => setScreenRef.current("scripts")),
+        // Missing argument: ask for it instead of running without one.
+        run: needsArgument
+          ? () => { requestScriptSelection(script.path); setScreenRef.current("scripts"); }
+          : () => executeScript(script, argument, () => setScreenRef.current("scripts")),
       };
     };
     return [

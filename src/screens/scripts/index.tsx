@@ -10,6 +10,7 @@ import {
   subscribeRuns,
   succeeded,
   takePendingRun,
+  takePendingSelection,
   withRunGuard,
 } from "./lib.scripts";
 import { openScriptsFolder } from "./useScriptActions";
@@ -24,7 +25,9 @@ export function ScriptsScreen() {
   const { setScreen } = useApp();
   const [scripts, setScripts] = useState<ScriptInfo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  // Opened from the launcher to type a missing argument.
+  const [askArgumentFor] = useState(takePendingSelection);
+  const [selected, setSelected] = useState<string | null>(askArgumentFor);
   const [argument, setArgument] = useState("");
   const [run, setRun] = useState<ScriptRun | null>(() => takePendingRun());
   const [busy, setBusy] = useState(false);
@@ -120,6 +123,7 @@ export function ScriptsScreen() {
                     placeholder={current.argument}
                     value={argument}
                     onChange={(e) => setArgument(e.target.value)}
+                    autoFocus={current.path === askArgumentFor}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) execute(current); }}
                     className="flex-1"
                   />

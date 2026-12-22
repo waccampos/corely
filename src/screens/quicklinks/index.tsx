@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Kbd } from "@/components/ui/kbd";
 import { GhostButton, PrimaryButton, SectionLabel, TextField } from "@/components/ui/field";
-import { Plus, Trash2, RotateCcw, ChevronRight } from "@/icons";
+import { Plus, Trash2, RotateCcw, ChevronRight, Pencil } from "@/icons";
 import { openAndHide, useQuicklinks } from "./useQuicklinkActions";
 import {
   DEFAULT_QUICKLINKS,
@@ -26,24 +26,42 @@ export function QuicklinksScreen() {
     return () => clearTimeout(t);
   }, [confirmReset]);
 
-  const add = () => {
-    const problem = validateQuicklink(draft, links);
+  /** Quicklink being edited in the form (null: the form adds a new one). */
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const save = () => {
+    // Editing: the link's own keyword isn't a duplicate.
+    const problem = validateQuicklink(draft, links.filter((l) => l.id !== editingId));
     if (problem) {
       setError(problem);
       return;
     }
-    const link: Quicklink = {
-      id: `custom-${Date.now()}`,
-      keyword: normalizeKeyword(draft.keyword),
-      name: draft.name.trim(),
-      url: draft.url.trim(),
-    };
-    setLinks((prev) => [...prev, link]);
+    const fields = { keyword: normalizeKeyword(draft.keyword), name: draft.name.trim(), url: draft.url.trim() };
+    if (editingId) {
+      setLinks((prev) => prev.map((l) => (l.id === editingId ? { ...l, ...fields } : l)));
+    } else {
+      const link: Quicklink = { id: `custom-${Date.now()}`, ...fields };
+      setLinks((prev) => [...prev, link]);
+    }
+    cancelEdit();
+  };
+
+  const startEdit = (link: Quicklink) => {
+    setEditingId(link.id);
+    setDraft({ keyword: link.keyword, name: link.name, url: link.url });
+    setError(null);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
     setDraft(EMPTY);
     setError(null);
   };
 
-  const remove = (id: string) => setLinks((prev) => prev.filter((l) => l.id !== id));
+  const remove = (id: string) => {
+    setLinks((prev) => prev.filter((l) => l.id !== id));
+    if (id === editingId) cancelEdit();
+  };
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -51,10 +69,17 @@ export function QuicklinksScreen() {
         className="p-4 border-b border-zinc-200 dark:border-zinc-800 shrink-0"
         onSubmit={(e) => {
           e.preventDefault();
-          add();
+          save();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && editingId) {
+            e.preventDefault();
+            e.stopPropagation();
+            cancelEdit();
+          }
         }}
       >
-        <SectionLabel>Novo quicklink</SectionLabel>
+        <SectionLabel>{editingId ? "Editar quicklink" : "Novo quicklink"}</SectionLabel>
         <div className="flex gap-2">
           <TextField
             aria-label="Palavra-chave"
@@ -77,9 +102,16 @@ export function QuicklinksScreen() {
             onChange={(e) => setDraft({ ...draft, url: e.target.value })}
             className="flex-1 font-mono"
           />
-          <PrimaryButton type="submit">
-            <Plus size={13} /> Adicionar
-          </PrimaryButton>
+          {editingId ? (
+            <>
+              <PrimaryButton type="submit">Salvar</PrimaryButton>
+              <GhostButton type="button" onClick={cancelEdit}>Cancelar</GhostButton>
+            </>
+          ) : (
+            <PrimaryButton type="submit">
+              <Plus size={13} /> Adicionar
+            </PrimaryButton>
+          )}
         </div>
         <div className="mt-2 text-[11px] min-h-4">
           {error ? (
@@ -97,7 +129,12 @@ export function QuicklinksScreen() {
           <div className="text-sm text-zinc-500 text-center mt-10">Nenhum quicklink. Adicione um acima.</div>
         )}
         {links.map((link) => (
-          <div key={link.id} className="group flex items-center gap-3 px-4 py-2 hover:bg-zinc-200/40 dark:hover:bg-zinc-800/40">
+          <div
+            key={link.id}
+            className={`group flex items-center gap-3 px-4 py-2 hover:bg-zinc-200/40 dark:hover:bg-zinc-800/40 ${
+              link.id === editingId ? "bg-[var(--accent-dim)]" : ""
+            }`}
+          >
             <div className="w-16 shrink-0"><Kbd>{link.keyword}</Kbd></div>
             <div className="flex-1 min-w-0">
               <div className="text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate">{link.name}</div>
@@ -105,6 +142,9 @@ export function QuicklinksScreen() {
             </div>
             <GhostButton aria-label={`Abrir ${link.name}`} onClick={() => openAndHide(buildUrl(link, ""))}>
               <ChevronRight size={13} />
+            </GhostButton>
+            <GhostButton aria-label={`Editar ${link.name}`} onClick={() => startEdit(link)}>
+              <Pencil size={13} />
             </GhostButton>
             <GhostButton aria-label={`Remover ${link.name}`} onClick={() => remove(link.id)}>
               <Trash2 size={13} />

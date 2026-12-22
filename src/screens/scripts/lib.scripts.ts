@@ -107,6 +107,18 @@ export function subscribeRuns(listener: (run: ScriptRun) => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/**
+ * A script picked in the launcher that needs an argument nobody typed: the
+ * Scripts screen opens with it selected and the field focused.
+ */
+let pendingSelection: string | null = null;
+export const requestScriptSelection = (path: string) => { pendingSelection = path; };
+export function takePendingSelection(): string | null {
+  const path = pendingSelection;
+  pendingSelection = null;
+  return path;
+}
+
 /** Paths currently running: the same script never runs twice at once. */
 const running = new Set<string>();
 

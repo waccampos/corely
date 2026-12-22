@@ -79,6 +79,8 @@ export function LauncherScreen() {
   const [clipHistory, setClipHistory] = useState<ClipItem[]>([]);
   const [calc, setCalc] = useState<CalculatorEntry | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  /** Name of the action still running (scripts can take seconds). */
+  const [runningAction, setRunningAction] = useState<string | null>(null);
   /** System command waiting for a second Enter (power off, reboot…). */
   const [confirming, setConfirming] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -248,11 +250,17 @@ export function LauncherScreen() {
   const openApp = (item: LauncherItem) => {
     if (item.type === "action") {
       setActionError(null);
+      // Shown only when it takes a moment, so instant actions don't flicker.
+      const slow = setTimeout(() => setRunningAction(item.name), 150);
       Promise.resolve()
         .then(() => item.run())
         .catch((e) => {
           console.error("[launcher] action failed:", e);
           setActionError(`Falha: ${e instanceof Error ? e.message : String(e)}`);
+        })
+        .finally(() => {
+          clearTimeout(slow);
+          setRunningAction((cur) => (cur === item.name ? null : cur));
         });
       return;
     }
@@ -485,6 +493,11 @@ export function LauncherScreen() {
           </div>
         ))}
         <div className="flex-1" />
+        {runningAction && !actionError && (
+          <span role="status" className="text-[10px] text-zinc-500 truncate max-w-[50%] animate-pulse">
+            Executando {runningAction}…
+          </span>
+        )}
         {actionError && (
           <span role="alert" className="text-[10px] text-red-500 truncate max-w-[50%]">
             {actionError}

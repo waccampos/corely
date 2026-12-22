@@ -7,18 +7,33 @@ const CHARSETS = {
   syms: SYMS,
 } satisfies Record<keyof PasswordOpts, string>;
 
+/** Unbiased random index in [0, n). */
+function randomIndex(n: number): number {
+  const limit = Math.floor(0x1_0000_0000 / n) * n;
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf); while (buf[0] >= limit);
+  return buf[0] % n;
+}
+
+/**
+ * Password of `len` chars using exactly the selected sets, with at least
+ * one character from each of them (when `len` allows).
+ */
 export function generate(len: number, opts: PasswordOpts): string {
-  const pool =
-    Object.entries(CHARSETS)
-      .filter(([key]) => opts[key as keyof PasswordOpts])
-      .map(([, chars]) => chars)
-      .join("") || LOWER;
+  const sets = Object.entries(CHARSETS)
+    .filter(([key]) => opts[key as keyof PasswordOpts])
+    .map(([, chars]) => chars);
+  if (sets.length === 0) sets.push(LOWER);
+  const pool = sets.join("");
 
-  const random = new Uint32Array(len);
-
-  crypto.getRandomValues(random);
-
-  return Array.from(random, n => pool[n % pool.length]).join("");
+  const chars = sets.slice(0, len).map((set) => set[randomIndex(set.length)]);
+  while (chars.length < len) chars.push(pool[randomIndex(pool.length)]);
+  // Shuffle so the guaranteed characters aren't always first.
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randomIndex(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
 }
 
 const RULES = [

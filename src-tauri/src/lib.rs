@@ -31,6 +31,9 @@ pub fn run() {
             core::clipboard::clear_clipboard_history,
             core::clipboard::write_clipboard,
             core::clipboard::read_clipboard,
+            core::clipboard::write_secret_clipboard,
+            core::clipboard::restore_clipboard_item,
+            core::clipboard::paste_text,
             core::colorpick::pick_screen_color,
         ])
         .setup(|app| {

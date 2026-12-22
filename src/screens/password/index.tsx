@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
 
-import { useCopy } from "@/hooks/useCopy";
+import { invoke } from "@tauri-apps/api/core";
 import { Copy, Check, RotateCcw, Eye, EyeOff } from "@/icons";
 import { cn } from "@/common/utils";
 
@@ -8,17 +8,29 @@ import { generate, getStrength } from "./lib.password";
 import { PasswordOpts } from "./types.password";
 import { Toggle } from "@/components/ui/toggle";
 
-export function PasswordScreen() {
-  const [opts, setOpts] = useState<PasswordOpts>({ upper: false, lower: true, nums: true, syms: false });
-  const [length, setLength] = useState(10);
+export const DEFAULT_OPTS: PasswordOpts = { upper: true, lower: true, nums: true, syms: true };
+export const DEFAULT_LENGTH = 16;
 
-  const defaultOpts = { upper: true, lower: true, nums: true, syms: false };
-  const [password, setPassword] = useState(() => generate(10, defaultOpts));
+export function PasswordScreen() {
+  const [opts, setOpts] = useState<PasswordOpts>(DEFAULT_OPTS);
+  const [length, setLength] = useState(DEFAULT_LENGTH);
+  // The first password uses exactly the options shown.
+  const [password, setPassword] = useState(() => generate(DEFAULT_LENGTH, DEFAULT_OPTS));
   const [show, setShow] = useState(false);
 
   const strength = getStrength(password);
 
-  const { copyText, copied } = useCopy()
+  // Copied as a secret: kept out of the clipboard history, cleared after 45 s.
+  const [copied, setCopied] = useState(false);
+  const copyPassword = async () => {
+    try {
+      await invoke("write_secret_clipboard", { text: password });
+    } catch {
+      return;
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
 
   const regenerate = useCallback(() => {
     setPassword(generate(length, opts));
@@ -100,7 +112,7 @@ export function PasswordScreen() {
         </div>
 
         <button
-          onClick={() => copyText(password)}
+          onClick={copyPassword}
           className={cn(
             "flex items-center justify-center gap-2 h-9 rounded-lg border text-sm font-medium transition-all",
             copied
@@ -109,7 +121,7 @@ export function PasswordScreen() {
           )}
         >
           {copied ? <Check size={14} /> : <Copy size={14} />}
-          {copied ? "Copiado!" : "Copiar senha"}
+          {copied ? "Copiado! (fora do histórico, some em 45 s)" : "Copiar senha"}
         </button>
       </div>
     </div>

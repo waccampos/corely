@@ -45,21 +45,41 @@ export function ClipboardScreen() {
 
   const sel = filtered.find(i => i.id === selectedId) ?? filtered[0] ?? null;
 
+  /** Last removed item, offered back with "Desfazer" for a few seconds. */
+  const [undo, setUndo] = useState<{ item: ClipItem; index: number } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(t);
+  }, [undo]);
+
   async function remove(id: number) {
     const idx = filtered.findIndex(i => i.id === id);
     const next = filtered[idx + 1] ?? filtered[idx - 1] ?? null;
+    const item = items.find(i => i.id === id);
+    const index = items.findIndex(i => i.id === id);
     await invoke("delete_clipboard_item", { id });
     setItems(prev => prev.filter(i => i.id !== id));
     if (next) setSelectedId(next.id);
+    if (item) setUndo({ item, index });
   }
 
+  async function restore() {
+    if (!undo) return;
+    await invoke("restore_clipboard_item", { item: undo.item, index: undo.index });
+    setUndo(null);
+    setSelectedId(undo.item.id);
+    loadHistory();
+  }
+
+  /** Copies, closes Corely and pastes into the app that was in front. */
   async function pasteNow(content: string) {
     try {
-      await invoke("write_clipboard", { text: content });
+      await invoke("paste_text", { text: content });
     } catch {
       navigator.clipboard.writeText(content).catch(() => {});
+      await invoke("hide_window");
     }
-    await invoke("hide_window");
   }
 
   void tick;
@@ -84,7 +104,8 @@ export function ClipboardScreen() {
         if (prev) setSelectedId(prev.id);
       } else if (e.key === "Enter" && sel) {
         pasteNow(sel.content);
-      } else if ((e.key === "Delete" || e.key === "Backspace") && query === "" && sel) {
+      } else if (e.key === "Delete" && sel) {
+        // Only Delete removes (Backspace is for editing the search).
         e.preventDefault();
         remove(sel.id);
       }
@@ -114,8 +135,14 @@ export function ClipboardScreen() {
             <X size={14} />
           </button>
         )}
-        <span className="text-[10px] text-zinc-600 font-mono">{filtered.length} itens</span>
+        <span className="text-[10px] text-zinc-600 font-mono">{filtered.length} {filtered.length === 1 ? "item" : "itens"}</span>
       </div>
+      {undo && (
+        <div role="status" className="flex items-center gap-3 px-4 py-1.5 text-xs bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
+          <span className="text-zinc-500 truncate flex-1">Item removido do histórico.</span>
+          <button onClick={restore} className="font-semibold text-[var(--accent-color)] hover:underline">Desfazer</button>
+        </div>
+      )}
 
       <div className="flex flex-1 overflow-hidden">
         {/* List */}
@@ -195,7 +222,7 @@ export function ClipboardScreen() {
               <div className="flex gap-2">
                 <Button
                   variant="outline"
-                  className="flex-1 text-xs h-8 px-4 gap-2 rounded-md"
+                  className="flex-1 text-xs h-8 px-4 gap-2 rounded-md text-zinc-700 dark:text-zinc-200"
                   onClick={() => copyText(sel.content)}
                 >
                   <Copy size={12} />

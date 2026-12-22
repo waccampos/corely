@@ -19,6 +19,14 @@ static HISTORY: OnceLock<Mutex<Vec<ClipItem>>> = OnceLock::new();
 static NEXT_ID: AtomicU32 = AtomicU32::new(1);
 // Paused while Corely window is focused — avoids capturing WebKitGTK text selections
 static PAUSED: AtomicBool = AtomicBool::new(false);
+/// Text copied as a secret (generated password): never recorded in history.
+static SECRET: Mutex<Option<String>> = Mutex::new(None);
+/// How long a copied secret stays in the clipboard.
+const SECRET_TTL: Duration = Duration::from_secs(45);
+
+fn is_secret(text: &str) -> bool {
+    SECRET.lock().unwrap().as_deref() == Some(text)
+}
 
 pub fn set_paused(paused: bool) {
     PAUSED.store(paused, Ordering::Relaxed);
@@ -79,6 +87,9 @@ pub fn start_monitor(app: AppHandle) {
                 continue;
             }
             last = text.clone();
+            if is_secret(&text) {
+                continue;
+            }
 
             let ts = now_secs();
             let item = ClipItem {
@@ -130,6 +141,95 @@ pub fn write_clipboard(text: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Copies a secret (e.g. a generated password): kept out of the history and
+/// cleared from the clipboard after 45 s if it's still there.
+#[tauri::command]
+pub fn write_secret_clipboard(text: String) -> Result<(), String> {
+    *SECRET.lock().unwrap() = Some(text.clone());
+    write_clipboard(text.clone())?;
+    thread::spawn(move || {
+        thread::sleep(SECRET_TTL);
+        if let Ok(mut cb) = Clipboard::new() {
+            if cb.get_text().is_ok_and(|t| t.trim() == text.trim()) {
+                let _ = cb.set_text(String::new());
+            }
+        }
+        let mut secret = SECRET.lock().unwrap();
+        if secret.as_deref() == Some(text.as_str()) {
+            *secret = None;
+        }
+    });
+    Ok(())
+}
+
+/// Puts back an item removed by mistake ("Desfazer"), at its old position.
+#[tauri::command]
+pub fn restore_clipboard_item(item: ClipItem, index: usize) {
+    let mut hist = history().lock().unwrap();
+    if hist.iter().any(|i| i.id == item.id || i.content == item.content) {
+        return;
+    }
+    let at = index.min(hist.len());
+    hist.insert(at, item);
+}
+
+/// Copies `text`, hides Corely and sends Ctrl+V to the window that gets
+/// focus back (X11, through XTEST). Errors after hiding are not reported:
+/// the text is in the clipboard either way.
+#[tauri::command]
+pub async fn paste_text(app: AppHandle, text: String) -> Result<(), String> {
+    use tauri::Manager;
+    write_clipboard(text)?;
+    let hide = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(w) = hide.get_webview_window("main") {
+            let _ = w.hide();
+        }
+    });
+    #[cfg(target_os = "linux")]
+    {
+        let wayland = std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland"));
+        if !wayland {
+            tauri::async_runtime::spawn_blocking(|| {
+                // Let the previous window take focus back first.
+                thread::sleep(Duration::from_millis(180));
+                let _ = send_ctrl_v();
+            });
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn send_ctrl_v() -> Option<()> {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{ConnectionExt as _, KEY_PRESS_EVENT, KEY_RELEASE_EVENT};
+    use x11rb::protocol::xtest::ConnectionExt as _;
+    use x11rb::rust_connection::RustConnection;
+
+    const XK_CONTROL_L: u32 = 0xffe3;
+    const XK_V: u32 = 0x0076;
+    let (conn, screen) = RustConnection::connect(None).ok()?;
+    let setup = conn.setup();
+    let root = setup.roots[screen].root;
+    let (min, max) = (setup.min_keycode, setup.max_keycode);
+    let map = conn.get_keyboard_mapping(min, max - min + 1).ok()?.reply().ok()?;
+    let per = map.keysyms_per_keycode as usize;
+    let keycode = |sym: u32| -> Option<u8> {
+        map.keysyms
+            .chunks(per)
+            .position(|syms| syms.contains(&sym))
+            .map(|i| min + i as u8)
+    };
+    let (ctrl, v) = (keycode(XK_CONTROL_L)?, keycode(XK_V)?);
+    for (kind, key) in [(KEY_PRESS_EVENT, ctrl), (KEY_PRESS_EVENT, v), (KEY_RELEASE_EVENT, v), (KEY_RELEASE_EVENT, ctrl)] {
+        conn.xtest_fake_input(kind, key, x11rb::CURRENT_TIME, root, 0, 0, 0).ok()?;
+    }
+    conn.flush().ok()?;
+    conn.get_input_focus().ok()?.reply().ok()?;
+    Some(())
+}
+
 /// Current clipboard text (empty when it holds no text), for snippet placeholders.
 #[tauri::command]
 pub fn read_clipboard() -> Result<String, String> {
@@ -140,4 +240,33 @@ pub fn read_clipboard() -> Result<String, String> {
             arboard::Error::ContentNotAvailable => Ok(String::new()),
             e => Err(e.to_string()),
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn restore_puts_the_item_back_in_place_once() {
+        let mut hist = history().lock().unwrap();
+        hist.clear();
+        for (id, c) in [(901, "a"), (902, "b")] {
+            hist.push(ClipItem { id, item_type: "text".into(), content: c.into(), timestamp: 0 });
+        }
+        drop(hist);
+        let removed = ClipItem { id: 903, item_type: "text".into(), content: "x".into(), timestamp: 0 };
+        restore_clipboard_item(removed.clone(), 1);
+        restore_clipboard_item(removed, 1);
+        let contents: Vec<String> = history().lock().unwrap().iter().map(|i| i.content.clone()).collect();
+        assert_eq!(contents, vec!["a", "x", "b"]);
+        history().lock().unwrap().clear();
+    }
+
+    #[test]
+    fn secrets_are_recognized() {
+        *SECRET.lock().unwrap() = Some("s3nh@".into());
+        assert!(is_secret("s3nh@"));
+        assert!(!is_secret("outra"));
+        *SECRET.lock().unwrap() = None;
+    }
 }

@@ -1,3 +1,4 @@
+use super::geometry::Rect;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{App, AppHandle, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
@@ -56,11 +57,7 @@ pub fn toggle<R: Runtime>(handle: &AppHandle<R>) {
 }
 
 /// Top-left that centers a `size` window on `monitor`.
-pub fn centered_position(
-    monitor: &crate::features::window_manager::geometry::Rect,
-    w: u32,
-    h: u32,
-) -> (i32, i32) {
+pub fn centered_position(monitor: &Rect, w: u32, h: u32) -> (i32, i32) {
     (
         monitor.x + (monitor.w.saturating_sub(w) / 2) as i32,
         monitor.y + (monitor.h.saturating_sub(h) / 2) as i32,
@@ -68,10 +65,15 @@ pub fn centered_position(
 }
 
 pub fn show<R: Runtime>(handle: &AppHandle<R>) {
-    // Before we take focus: the window-manager actions act on this one.
-    crate::features::window_manager::remember_active_window();
-    // Center on the monitor of the window the user was working in.
-    let monitor = crate::features::window_manager::launcher_monitor();
+    // Before we take focus: the window-manager actions act on this one, and
+    // the launcher opens on its monitor.
+    #[cfg(target_os = "linux")]
+    let monitor = {
+        super::active_window::remember();
+        super::active_window::launcher_monitor()
+    };
+    #[cfg(not(target_os = "linux"))]
+    let monitor: Option<Rect> = None;
     let inner = handle.clone();
     let result = handle.run_on_main_thread(move || {
         let Some(win) = inner.get_webview_window("main") else {
@@ -138,10 +140,7 @@ fn window_size<R: Runtime>(win: &tauri::WebviewWindow<R>) -> (u32, u32) {
 
 /// Moves the window to the exact center when its real size is known and it
 /// isn't there yet.
-fn recenter<R: Runtime>(
-    win: &tauri::WebviewWindow<R>,
-    mon: &crate::features::window_manager::geometry::Rect,
-) {
+fn recenter<R: Runtime>(win: &tauri::WebviewWindow<R>, mon: &Rect) {
     let Ok(s) = win.outer_size() else { return };
     if s.width < 100 || s.height < 100 {
         return;
@@ -224,7 +223,6 @@ pub fn hide_window(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::features::window_manager::geometry::Rect;
 
     #[test]
     fn centers_on_the_given_monitor() {

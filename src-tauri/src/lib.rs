@@ -24,7 +24,7 @@ pub fn run() {
             features::scripts::list_scripts,
             features::scripts::run_script,
             features::scripts::open_scripts_folder,
-            features::window_manager::window_action,
+            features::window_manager::commands::window_action,
             features::shortcuts::get_shortcuts,
             features::shortcuts::save_shortcut,
             features::shortcuts::reset_shortcuts,

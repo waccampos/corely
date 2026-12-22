@@ -1,41 +1,25 @@
-//! X11 side of the window manager: remembers the window that was active
-//! before the launcher opened and moves it through EWMH client messages, so
-//! the window manager stays in charge (animations, constraints, tiling).
-
-use std::sync::Mutex;
+//! Moves the window through EWMH client messages, so the window manager
+//! stays in charge (animations, constraints, tiling).
 
 use x11rb::connection::Connection;
-use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 
-use crate::platform::x11::{cardinals, connect, err, intern, is_wayland_session, send, sync, SOURCE_PAGER};
-
-use super::geometry::{
-    client_request, grow, pick_monitor, shrink, target, usable_area, Action, Extents, Rect,
+use crate::platform::active_window;
+use crate::platform::geometry::{pick_monitor, Rect};
+use crate::platform::x11::{
+    cardinals, connect, err, extents, intern, is_available, monitors, on_wayland, outer_rect, send, sync,
+    SOURCE_PAGER,
 };
 
-/// The window that had focus right before the launcher was shown.
-static PREVIOUS: Mutex<Option<u32>> = Mutex::new(None);
+use super::geometry::{client_request, grow, shrink, target, usable_area, Action};
 
 const NET_WM_STATE_REMOVE: u32 = 0;
-const NET_WM_STATE_ADD: u32 = 1;
 
-/// Wayland sessions don't let one client move another's windows.
-pub fn unsupported_reason() -> Option<&'static str> {
-    let wayland = is_wayland_session() || std::env::var_os("WAYLAND_DISPLAY").is_some();
-    if wayland {
-        Some("O gerenciamento de janelas só funciona em sessões X11; no Wayland o sistema não permite mover janelas de outros apps.")
-    } else if std::env::var_os("DISPLAY").is_none() {
-        Some("Nenhum servidor X11 encontrado.")
-    } else {
-        None
-    }
-}
+const NET_WM_STATE_ADD: u32 = 1;
 
 struct Atoms {
     active: Atom,
-    pid: Atom,
     workarea: Atom,
     current_desktop: Atom,
     frame_extents: Atom,
@@ -45,16 +29,12 @@ struct Atoms {
     max_vert: Atom,
     max_horz: Atom,
     fullscreen: Atom,
-    window_type: Atom,
-    type_desktop: Atom,
-    type_dock: Atom,
 }
 
 impl Atoms {
     fn new(conn: &RustConnection) -> Result<Self, String> {
         Ok(Self {
             active: intern(conn, b"_NET_ACTIVE_WINDOW")?,
-            pid: intern(conn, b"_NET_WM_PID")?,
             workarea: intern(conn, b"_NET_WORKAREA")?,
             current_desktop: intern(conn, b"_NET_CURRENT_DESKTOP")?,
             frame_extents: intern(conn, b"_NET_FRAME_EXTENTS")?,
@@ -64,84 +44,36 @@ impl Atoms {
             max_vert: intern(conn, b"_NET_WM_STATE_MAXIMIZED_VERT")?,
             max_horz: intern(conn, b"_NET_WM_STATE_MAXIMIZED_HORZ")?,
             fullscreen: intern(conn, b"_NET_WM_STATE_FULLSCREEN")?,
-            window_type: intern(conn, b"_NET_WM_WINDOW_TYPE")?,
-            type_desktop: intern(conn, b"_NET_WM_WINDOW_TYPE_DESKTOP")?,
-            type_dock: intern(conn, b"_NET_WM_WINDOW_TYPE_DOCK")?,
         })
     }
 }
 
-enum Active {
-    /// Another app's window: the target from now on.
-    Other(u32),
-    /// Corely itself (launcher summoned again): keep the previous target.
-    Corely,
-    /// Desktop, dock or nothing focused: no target.
-    Nothing,
+/// Why windows can't be arranged in this session, if they can't.
+pub fn unsupported_reason() -> Option<&'static str> {
+    if on_wayland() {
+        Some("O gerenciamento de janelas só funciona em sessões X11; no Wayland o sistema não permite mover janelas de outros apps.")
+    } else if !is_available() {
+        Some("Nenhum servidor X11 encontrado.")
+    } else {
+        None
+    }
 }
 
-/// Called right before the launcher is shown.
-pub fn remember_active_window() {
-    let active = (|| -> Option<Active> {
-        let (conn, screen) = connect().ok()?;
-        let root = screen.root;
-        let atoms = Atoms::new(&conn).ok()?;
-        let win = cardinals(&conn, root, atoms.active, AtomEnum::WINDOW, 1)
-            .first()
-            .copied()
-            .unwrap_or(0);
-        if win == 0 || win == root {
-            return Some(Active::Nothing);
-        }
-        let pid = cardinals(&conn, win, atoms.pid, AtomEnum::CARDINAL, 1)
-            .first()
-            .copied();
-        if pid == Some(std::process::id()) {
-            return Some(Active::Corely);
-        }
-        let types = cardinals(&conn, win, atoms.window_type, AtomEnum::ATOM, 8);
-        if types
-            .iter()
-            .any(|&t| t == atoms.type_desktop || t == atoms.type_dock)
-        {
-            return Some(Active::Nothing);
-        }
-        Some(Active::Other(win))
-    })();
-    let mut prev = PREVIOUS.lock().unwrap();
-    match active {
-        Some(Active::Other(win)) => *prev = Some(win),
-        Some(Active::Corely) => {}
-        // Never fall back to an old window (it may be minimized or on
-        // another workspace by now).
-        Some(Active::Nothing) | None => *prev = None,
-    }
+/// The window to arrange: the one in focus before the launcher.
+fn target_window() -> Result<u32, String> {
+    active_window::previous()
+        .ok_or_else(|| "Nenhuma janela para organizar: abra o launcher com outro app em foco.".into())
 }
 
 /// Fails (before the launcher hides) when there's nothing to arrange.
 pub fn check_target() -> Result<(), String> {
-    let win = PREVIOUS
-        .lock()
-        .unwrap()
-        .ok_or("Nenhuma janela para organizar: abra o launcher com outro app em foco.")?;
+    let win = target_window()?;
     let (conn, _) = connect()?;
     let exists = conn.get_geometry(win).map_err(err)?.reply().is_ok();
     if exists {
         Ok(())
     } else {
         Err("A janela anterior não existe mais.".into())
-    }
-}
-
-fn extents(conn: &RustConnection, win: Window, prop: Atom) -> Extents {
-    match cardinals(conn, win, prop, AtomEnum::CARDINAL, 4)[..] {
-        [left, right, top, bottom] => Extents {
-            left,
-            right,
-            top,
-            bottom,
-        },
-        _ => Extents::default(),
     }
 }
 
@@ -171,51 +103,8 @@ fn workareas(conn: &RustConnection, root: Window, atoms: &Atoms) -> Vec<Rect> {
         .collect()
 }
 
-/// Outer rectangle (frame included) in root coordinates.
-fn outer_rect(conn: &RustConnection, root: Window, win: Window, ext: &Extents) -> Result<Rect, String> {
-    let geo = conn.get_geometry(win).map_err(err)?.reply().map_err(err)?;
-    let pos = conn
-        .translate_coordinates(win, root, 0, 0)
-        .map_err(err)?
-        .reply()
-        .map_err(err)?;
-    Ok(Rect::new(
-        pos.dst_x as i32 - ext.left as i32,
-        pos.dst_y as i32 - ext.top as i32,
-        geo.width as u32 + ext.left + ext.right,
-        geo.height as u32 + ext.top + ext.bottom,
-    ))
-}
-
-fn monitors(conn: &RustConnection, root: Window, screen: &Screen) -> Vec<Rect> {
-    let list = conn
-        .randr_get_monitors(root, true)
-        .ok()
-        .and_then(|c| c.reply().ok())
-        .map(|r| {
-            r.monitors
-                .iter()
-                .map(|m| Rect::new(m.x as i32, m.y as i32, m.width as u32, m.height as u32))
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    if list.is_empty() {
-        vec![Rect::new(
-            0,
-            0,
-            screen.width_in_pixels as u32,
-            screen.height_in_pixels as u32,
-        )]
-    } else {
-        list
-    }
-}
-
 pub fn apply(action: Action) -> Result<(), String> {
-    let win = PREVIOUS
-        .lock()
-        .unwrap()
-        .ok_or("Nenhuma janela para organizar: abra o launcher com outro app em foco.")?;
+    let win = target_window()?;
     let (conn, screen) = connect()?;
     let root = screen.root;
     let atoms = Atoms::new(&conn)?;
@@ -287,33 +176,14 @@ pub fn apply(action: Action) -> Result<(), String> {
     sync(&conn)
 }
 
-/// Monitor where the launcher should appear: the one holding the window
-/// that was focused before it, else the one under the mouse pointer.
-pub fn launcher_monitor() -> Option<Rect> {
-    let (conn, screen) = connect().ok()?;
-    let root = screen.root;
-    let mons = monitors(&conn, root, &screen);
-    let prev = *PREVIOUS.lock().unwrap();
-    if let Some(win) = prev {
-        if let Ok(atoms) = Atoms::new(&conn) {
-            let ext = extents(&conn, win, atoms.frame_extents);
-            if let Ok(rect) = outer_rect(&conn, root, win, &ext) {
-                return pick_monitor(&mons, &rect);
-            }
-        }
-    }
-    let ptr = conn.query_pointer(root).ok()?.reply().ok()?;
-    let at = Rect::new(ptr.root_x as i32, ptr.root_y as i32, 1, 1);
-    pick_monitor(&mons, &at)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::geometry::Extents;
     use std::time::Duration;
 
     /// Moves a throwaway window of its own on the real X server, so it's
-    /// ignored by default: `cargo test --lib wm -- --ignored`.
+    /// ignored by default: `cargo test --lib window_manager -- --ignored`.
     #[test]
     #[ignore]
     fn snaps_a_real_window() {
@@ -340,7 +210,7 @@ mod tests {
         conn.flush().unwrap();
         std::thread::sleep(Duration::from_millis(500)); // let the WM frame it
 
-        *PREVIOUS.lock().unwrap() = Some(win);
+        active_window::set_previous(win);
         let atoms = Atoms::new(&conn).unwrap();
         let ext = match cardinals(&conn, win, atoms.frame_extents, AtomEnum::CARDINAL, 4)[..] {
             [left, right, top, bottom] => Extents {

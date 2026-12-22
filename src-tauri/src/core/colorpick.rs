@@ -98,9 +98,11 @@ pub async fn pick_screen_color(app: AppHandle) -> Result<Option<String>, String>
         let _ = app.run_on_main_thread(move || {
             if let Some(w) = show.get_webview_window("main") {
                 let _ = w.show();
-                let _ = w.set_focus();
             }
         });
+        // The pointer grab just ended: the WM may keep the keyboard on the
+        // window behind. Insist, like the normal open does.
+        crate::core::window::refocus(&app);
         result
     }
     #[cfg(not(target_os = "linux"))]

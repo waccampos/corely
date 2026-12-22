@@ -1,9 +1,10 @@
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{App, AppHandle, Manager, Result, Runtime, WebviewUrl, WebviewWindowBuilder};
 
 pub fn init(app: &App) -> Result<()> {
     WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-        .title("Transparent Titlebar Window")
+        .title("Corely")
         .transparent(true)
         .decorations(false)
         .always_on_top(true)
@@ -17,17 +18,36 @@ pub fn init(app: &App) -> Result<()> {
     Ok(())
 }
 
-/// Shortcut behaviour: hide when the launcher is open and focused,
-/// otherwise show it.
-pub fn toggle<R: Runtime>(handle: &AppHandle<R>) {
-    let open = handle
-        .get_webview_window("main")
-        .is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
-    if open {
-        if let Some(w) = handle.get_webview_window("main") {
+/// When Corely was last hidden (by Esc, an action or losing focus).
+static LAST_HIDE: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Hides the launcher and remembers when, for `toggle`.
+pub fn hide<R: Runtime>(handle: &AppHandle<R>) {
+    *LAST_HIDE.lock().unwrap() = Some(Instant::now());
+    let inner = handle.clone();
+    let _ = handle.run_on_main_thread(move || {
+        if let Some(w) = inner.get_webview_window("main") {
             let _ = w.hide();
         }
-    } else {
+    });
+}
+
+/// Pressing the global shortcut grabs the keyboard, which takes focus from
+/// Corely for an instant: with "Fechar ao perder foco" it hides itself just
+/// before the shortcut arrives. A hide this recent means "it was open".
+fn hidden_just_now() -> bool {
+    LAST_HIDE.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_millis(300))
+}
+
+/// Shortcut behaviour: close when the launcher is open, otherwise show it.
+/// Only visibility counts: the shortcut itself makes it lose focus.
+pub fn toggle<R: Runtime>(handle: &AppHandle<R>) {
+    let visible = handle
+        .get_webview_window("main")
+        .is_some_and(|w| w.is_visible().unwrap_or(false));
+    if visible {
+        hide(handle);
+    } else if !hidden_just_now() {
         show(handle);
     }
 }
@@ -51,12 +71,19 @@ pub fn show<R: Runtime>(handle: &AppHandle<R>) {
             eprintln!("[window] get_webview_window('main') returned None");
             return;
         };
-        if let (Some(mon), Ok(size)) = (monitor, win.outer_size()) {
-            let (x, y) = centered_position(&mon, size.width, size.height);
+        // Before the first show the window has no real size yet (it reads
+        // as ~0x0, which put the first launcher off-center): center with the
+        // best guess, then again once it is mapped and sized.
+        if let Some(mon) = monitor {
+            let (w, h) = window_size(&win);
+            let (x, y) = centered_position(&mon, w, h);
             let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
         }
         if let Err(e) = win.show() {
             eprintln!("[window] show() failed: {e}");
+        }
+        if let Some(mon) = monitor {
+            recenter(&win, &mon);
         }
         if let Err(e) = win.set_focus() {
             eprintln!("[window] set_focus() failed: {e}");
@@ -67,6 +94,66 @@ pub fn show<R: Runtime>(handle: &AppHandle<R>) {
         eprintln!("[window] run_on_main_thread() failed: {e}");
     }
 
+    // Size may only settle after the WM maps the window: check once more.
+    if let Some(mon) = monitor {
+        let late = handle.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(60));
+            let inner = late.clone();
+            let _ = late.run_on_main_thread(move || {
+                if let Some(w) = inner.get_webview_window("main") {
+                    recenter(&w, &mon);
+                }
+            });
+        });
+    }
+
+    refocus(handle);
+}
+
+/// Last real outer size seen (the window size never changes at runtime).
+static LAST_SIZE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
+
+/// Outer size to center with: the real one once known, else the default
+/// 800x600 logical size of a Tauri window.
+fn window_size<R: Runtime>(win: &tauri::WebviewWindow<R>) -> (u32, u32) {
+    match win.outer_size() {
+        Ok(s) if s.width >= 100 && s.height >= 100 => {
+            *LAST_SIZE.lock().unwrap() = Some((s.width, s.height));
+            (s.width, s.height)
+        }
+        _ => LAST_SIZE.lock().unwrap().unwrap_or_else(|| {
+            let scale = win.scale_factor().unwrap_or(1.0);
+            ((800.0 * scale) as u32, (600.0 * scale) as u32)
+        }),
+    }
+}
+
+/// Moves the window to the exact center when its real size is known and it
+/// isn't there yet.
+fn recenter<R: Runtime>(win: &tauri::WebviewWindow<R>, mon: &crate::core::wm::geometry::Rect) {
+    let Ok(s) = win.outer_size() else { return };
+    if s.width < 100 || s.height < 100 {
+        return;
+    }
+    *LAST_SIZE.lock().unwrap() = Some((s.width, s.height));
+    let (x, y) = centered_position(mon, s.width, s.height);
+    if win.outer_position().ok().map(|p| (p.x, p.y)) != Some((x, y)) {
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+}
+
+/// Gives the keyboard to the (visible) launcher, retrying while the WM
+/// hasn't handed it over. Used after showing it and after a screen color pick.
+pub fn refocus<R: Runtime>(handle: &AppHandle<R>) {
+    {
+        let inner = handle.clone();
+        let _ = handle.run_on_main_thread(move || {
+            if let Some(w) = inner.get_webview_window("main") {
+                let _ = w.set_focus();
+            }
+        });
+    }
     // On X11, WMs apply focus-stealing prevention to _NET_ACTIVE_WINDOW with
     // source=1 (application). We retry after 80 ms — giving the WM time to map
     // the window — using source=2 (pager), which most WMs honour unconditionally.

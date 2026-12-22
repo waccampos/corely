@@ -102,17 +102,20 @@ export function LauncherScreen() {
   }, [selected]);
 
   useEffect(() => {
-    const focusInput = () => {
+    // Setting the selection forces WebKitGTK to commit native input state
+    // after programmatic focus, so the first keypress isn't swallowed.
+    const focusInput = (selectAll: boolean) => {
       const el = inputRef.current;
       if (!el) return;
       el.focus();
-      // Forces WebKitGTK to commit native input state after programmatic focus,
-      // preventing the first keypress from being swallowed.
-      el.setSelectionRange(el.value.length, el.value.length);
+      el.setSelectionRange(selectAll ? 0 : el.value.length, el.value.length);
     };
-    requestAnimationFrame(() => requestAnimationFrame(focusInput));
-    window.addEventListener("focus", focusInput);
-    return () => window.removeEventListener("focus", focusInput);
+    requestAnimationFrame(() => requestAnimationFrame(() => focusInput(false)));
+    // Summoned again: leftover text from the last use is selected, so typing
+    // replaces it instead of being glued to it.
+    const onWindowFocus = () => focusInput(true);
+    window.addEventListener("focus", onWindowFocus);
+    return () => window.removeEventListener("focus", onWindowFocus);
   }, []);
 
   useEffect(() => {
@@ -254,6 +257,11 @@ export function LauncherScreen() {
       const slow = setTimeout(() => setRunningAction(item.name), 150);
       Promise.resolve()
         .then(() => item.run())
+        .then(() => {
+          // The action closed Corely (window moved, link opened…): start
+          // fresh next time. Actions that stay open (kill → confirm) keep it.
+          if (!document.hasFocus()) setQuery("");
+        })
         .catch((e) => {
           console.error("[launcher] action failed:", e);
           setActionError(`Falha: ${e instanceof Error ? e.message : String(e)}`);

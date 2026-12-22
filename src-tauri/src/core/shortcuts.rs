@@ -24,13 +24,22 @@ pub fn defaults() -> Vec<ShortcutEntry> {
     ]
 }
 
+/// Old defaults that were only shown, never registered, and now collide
+/// with other apps (Ctrl+Shift+C is "copy" in terminals): replaced by the
+/// current default instead of being registered system-wide.
+fn is_retired_default(action: &str, keys: &[String]) -> bool {
+    action == CLIPBOARD_HISTORY && keys == ["⌃", "⇧", "C"]
+}
+
 /// Keeps the user's keys for actions that still exist, dropping the old
 /// in-app/fake entries an earlier version stored.
 pub fn migrate(stored: Vec<ShortcutEntry>) -> Vec<ShortcutEntry> {
     defaults()
         .into_iter()
         .map(|d| match stored.iter().find(|s| s.action == d.action) {
-            Some(s) if keys_to_shortcut(&s.keys).is_some() => ShortcutEntry { action: d.action, keys: s.keys.clone() },
+            Some(s) if keys_to_shortcut(&s.keys).is_some() && !is_retired_default(&s.action, &s.keys) => {
+                ShortcutEntry { action: d.action, keys: s.keys.clone() }
+            }
             _ => d,
         })
         .collect()
@@ -257,6 +266,14 @@ mod tests {
         assert_eq!(m.len(), 2);
         assert_eq!(m[0].keys, keys(&["⌃", "⇧", "F"]), "user's choice kept");
         assert_eq!(m[1].action, CLIPBOARD_HISTORY);
+    }
+
+    #[test]
+    fn old_clipboard_default_does_not_steal_terminal_copy() {
+        let old = vec![ShortcutEntry { action: CLIPBOARD_HISTORY.into(), keys: keys(&["⌃", "⇧", "C"]) }];
+        assert_eq!(migrate(old)[1].keys, keys(&["⌃", "⌥", "V"]));
+        let custom = vec![ShortcutEntry { action: CLIPBOARD_HISTORY.into(), keys: keys(&["⌃", "⇧", "H"]) }];
+        assert_eq!(migrate(custom)[1].keys, keys(&["⌃", "⇧", "H"]));
     }
 
     #[test]

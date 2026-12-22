@@ -15,9 +15,14 @@ export function useLauncherKeys({
 }: Options) {
   
   return (e: React.KeyboardEvent) => {
-      console.log(e.key);
     if (e.key === "ArrowDown") { e.preventDefault(); setSelected((s) => Math.min(s + 1, filtered.length - 1)); }
     if (e.key === "ArrowUp")   { e.preventDefault(); setSelected((s) => Math.max(s - 1, 0)); }
-    if (e.key === "Enter" && filtered[selected]) openApp(filtered[selected]);
+    if (e.key === "Enter") {
+      e.preventDefault();
+      // A held Enter auto-repeats: only a separate press may run (or confirm
+      // "Desligar" / killing a process).
+      if (e.repeat || e.nativeEvent.isComposing) return;
+      if (filtered[selected]) openApp(filtered[selected]);
+    }
   };
 }

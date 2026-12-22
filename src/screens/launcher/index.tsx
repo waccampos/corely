@@ -43,6 +43,7 @@ export function LauncherScreen() {
   const [fileResults, setFileResults] = useState<LauncherItem[]>([]);
   const [clipHistory, setClipHistory] = useState<ClipItem[]>([]);
   const [calc, setCalc] = useState<CalculatorEntry | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedRef = useRef<HTMLDivElement>(null);
 
@@ -163,25 +164,43 @@ export function LauncherScreen() {
 
     // Ordem de exibição: Aplicativos → Extensões → Sistema/Pastas/Arquivos → Clipboard
     const g: Record<string, LauncherItem[]> = {};
+    // "auto" groups (exact keyword hits) yield to apps whose name starts with
+    // the query: typing "sig" must still launch Sigil.
+    const appClaimsQuery = !!q && (buckets["Aplicativos"] ?? []).some((a) => a.name.toLowerCase().startsWith(q));
+    const autoOnTop = appClaimsQuery ? [] : extActions.auto;
+    const autoBelow = appClaimsQuery ? extActions.auto : [];
+
     if (calc) g[CALC_GROUP[calc.kind]] = [calc];
-    for (const grp of extActions.top) g[grp.title] = grp.items.slice(0, maxResults);
+    for (const grp of [...extActions.top, ...autoOnTop]) g[grp.title] = grp.items.slice(0, maxResults);
     if (buckets["Aplicativos"]) g["Aplicativos"] = buckets["Aplicativos"].slice(0, maxResults);
     if (activeExtEntries.length > 0) g["Extensões"] = activeExtEntries.slice(0, maxResults);
     for (const cat of ["Sistema", "Pastas", "Arquivos"] as const) {
       if (buckets[cat]) g[cat] = buckets[cat].slice(0, maxResults);
     }
     if (clipEntries.length > 0) g["Clipboard"] = clipEntries.slice(0, maxResults);
-    for (const grp of extActions.bottom) g[grp.title] = grp.items.slice(0, maxResults);
+    for (const grp of [...autoBelow, ...extActions.bottom]) g[grp.title] = grp.items.slice(0, maxResults);
     return g;
-  }, [calc, extActions, appFiltered, activeExtEntries, clipEntries, maxResults]);
+  }, [q, calc, extActions, appFiltered, activeExtEntries, clipEntries, maxResults]);
 
   const allFiltered = useMemo(() => Object.values(groups).flat(), [groups]);
 
   useEffect(() => setSelected(0), [query]);
 
+  useEffect(() => {
+    if (!actionError) return;
+    const t = setTimeout(() => setActionError(null), 5000);
+    return () => clearTimeout(t);
+  }, [actionError]);
+
   const openApp = (item: LauncherItem) => {
     if (item.type === "action") {
-      Promise.resolve(item.run()).catch((e) => console.error("[launcher] action failed:", e));
+      setActionError(null);
+      Promise.resolve()
+        .then(() => item.run())
+        .catch((e) => {
+          console.error("[launcher] action failed:", e);
+          setActionError(`Falha: ${e instanceof Error ? e.message : String(e)}`);
+        });
       return;
     }
     if (item.type === "extension") {
@@ -393,6 +412,11 @@ export function LauncherScreen() {
           </div>
         ))}
         <div className="flex-1" />
+        {actionError && (
+          <span role="alert" className="text-[10px] text-red-500 truncate max-w-[50%]">
+            {actionError}
+          </span>
+        )}
         <span className="text-[10px] text-zinc-600 font-mono">
           {allFiltered.length} resultados
         </span>

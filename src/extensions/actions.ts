@@ -1,10 +1,19 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { ActionEntry } from "@/hooks/useApps";
 
-/** A titled group of actions, shown above or below the regular results. */
+/**
+ * A titled group of actions, shown above or below the regular results.
+ * Titles must be unique across providers: the launcher keys groups by title.
+ */
 export interface ActionGroup {
   title: string;
-  position: "top" | "bottom";
+  /**
+   * - "top": explicit command ("g gatos"), shown above apps.
+   * - "bottom": suggestion, shown after the regular results.
+   * - "auto": exact match of a short keyword ("sig"); shown on top unless an
+   *   app name starts with the query, so it never takes Enter from an app.
+   */
+  position: "top" | "bottom" | "auto";
   items: ActionEntry[];
 }
 

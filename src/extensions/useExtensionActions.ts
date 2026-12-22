@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useApp } from "@/context/AppContext";
 import { useQuicklinkActions } from "@/screens/quicklinks/useQuicklinkActions";
+import { useSnippetActions } from "@/screens/snippets/useSnippetActions";
 import type { ActionGroup } from "./actions";
 
 /**
@@ -9,19 +10,25 @@ import type { ActionGroup } from "./actions";
  * Settings just drops its groups. Providers memoize their own output, so this
  * only recomputes when one of them actually changed.
  */
-export function useExtensionActions(query: string): { top: ActionGroup[]; bottom: ActionGroup[] } {
+export interface ExtensionActions {
+  top: ActionGroup[];
+  auto: ActionGroup[];
+  bottom: ActionGroup[];
+}
+
+export function useExtensionActions(query: string): ExtensionActions {
   const { exts } = useApp();
   const quicklinks = useQuicklinkActions(query);
+  const snippets = useSnippetActions(query);
 
   return useMemo(() => {
     const providers: [string, ActionGroup[]][] = [
+      ["snippets", snippets],
       ["quicklinks", quicklinks],
     ];
     const enabled = (screen: string) => exts.some((e) => e.screen === screen && e.enabled);
     const groups = providers.filter(([screen]) => enabled(screen)).flatMap(([, g]) => g);
-    return {
-      top: groups.filter((g) => g.position === "top" && g.items.length > 0),
-      bottom: groups.filter((g) => g.position === "bottom" && g.items.length > 0),
-    };
-  }, [exts, quicklinks]);
+    const at = (pos: ActionGroup["position"]) => groups.filter((g) => g.position === pos && g.items.length > 0);
+    return { top: at("top"), auto: at("auto"), bottom: at("bottom") };
+  }, [exts, quicklinks, snippets]);
 }

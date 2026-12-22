@@ -9,6 +9,7 @@ export type Screen =
   | "password"
   | "jsonformatter"
   | "quicklinks"
+  | "snippets"
   | "settings";
 export type Theme = "dark" | "light";
 

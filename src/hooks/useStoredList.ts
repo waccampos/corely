@@ -13,7 +13,18 @@ export function loadStoredList<T>(key: string, defaults: T[], sanitize: Sanitize
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        const items = parsed.map(sanitize).filter((x): x is T => x !== null);
+        const seen = new Set<unknown>();
+        const items = parsed
+          .map(sanitize)
+          .filter((x): x is T => x !== null)
+          .filter((x) => {
+            // Duplicate ids (hand-edited data) would collide as React keys.
+            const id = (x as { id?: unknown }).id;
+            if (id === undefined) return true;
+            if (seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          });
         // An explicitly emptied list stays empty; a list of garbage doesn't.
         if (items.length > 0 || parsed.length === 0) return items;
       }

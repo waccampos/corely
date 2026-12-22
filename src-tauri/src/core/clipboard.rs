@@ -129,3 +129,15 @@ pub fn write_clipboard(text: String) -> Result<(), String> {
         .set_text(text)
         .map_err(|e| e.to_string())
 }
+
+/// Current clipboard text (empty when it holds no text), for snippet placeholders.
+#[tauri::command]
+pub fn read_clipboard() -> Result<String, String> {
+    Clipboard::new()
+        .map_err(|e| e.to_string())?
+        .get_text()
+        .or_else(|e| match e {
+            arboard::Error::ContentNotAvailable => Ok(String::new()),
+            e => Err(e.to_string()),
+        })
+}

@@ -22,6 +22,7 @@ pub fn run() {
             core::clipboard::delete_clipboard_item,
             core::clipboard::clear_clipboard_history,
             core::clipboard::write_clipboard,
+            core::clipboard::read_clipboard,
         ])
         .setup(|app| {
             core::tray::init(app)?;

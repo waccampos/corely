@@ -12,6 +12,7 @@ export type Screen =
   | "snippets"
   | "processes"
   | "emoji"
+  | "scripts"
   | "settings";
 export type Theme = "dark" | "light";
 

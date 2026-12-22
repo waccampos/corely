@@ -48,6 +48,7 @@ export const EXTENSIONS_DATA: Extension[] = [
   { id: 10, emoji: "🔗", color: "#06b6d4", name: "Quicklinks",          desc: "Busque em sites com uma palavra-chave: g, yt, gh…", enabled: true, official: true, screen: "quicklinks" },
   { id: 11, emoji: "✂️", color: "#f43f5e", name: "Snippets",            desc: "Textos prontos com variáveis como {data} e {clipboard}", enabled: true, official: true, screen: "snippets" },
   { id: 12, emoji: "⛔", color: "#ef4444", name: "Processos",           desc: "Encerre processos por nome, PID ou porta: kill node, porta 3000", enabled: true, official: true, screen: "processes" },
+  { id: 13, emoji: "😀", color: "#eab308", name: "Emoji",               desc: "Busque emojis em português: emoji coração ou :coração", enabled: true, official: true, screen: "emoji" },
 //  { id: 5, emoji: "⚡", color: "#f59e0b", name: "Git Commands",         desc: "Atalhos para os comandos Git mais usados",    enabled: true,  official: true  },
 //  { id: 6, emoji: "🐳", color: "#0ea5e9", name: "Docker Manager",       desc: "Gerencie containers sem abrir o terminal",    enabled: false, official: false },
 //  { id: 7, emoji: "🌦️", color: "#60a5fa", name: "Weather",             desc: "Previsão do tempo com localização automática",enabled: true,  official: false },

@@ -19,6 +19,10 @@ export default defineConfig(async () => ({
     globals: true,
     setupFiles: ["src/test/setup.ts"],
   },
+  build: {
+    // The emoji datasets (~580 KB each) are lazy chunks loaded on first use.
+    chunkSizeWarningLimit: 700,
+  },
   clearScreen: false,
   server: {
     port: 1420,

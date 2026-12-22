@@ -11,6 +11,7 @@ export type Screen =
   | "quicklinks"
   | "snippets"
   | "processes"
+  | "emoji"
   | "settings";
 export type Theme = "dark" | "light";
 

@@ -11,6 +11,7 @@ import { SettingsScreen } from "@/screens/settings";
 import { QuicklinksScreen } from "@/screens/quicklinks";
 import { SnippetsScreen } from "@/screens/snippets";
 import { ProcessesScreen } from "@/screens/processes";
+import { EmojiScreen } from "@/screens/emoji";
 
 const SCREENS: Record<Screen, React.FC> = {
   launcher:      LauncherScreen,
@@ -21,6 +22,7 @@ const SCREENS: Record<Screen, React.FC> = {
   quicklinks:    QuicklinksScreen,
   snippets:      SnippetsScreen,
   processes:     ProcessesScreen,
+  emoji:         EmojiScreen,
   settings:      SettingsScreen,
 };
 

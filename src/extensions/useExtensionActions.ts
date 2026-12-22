@@ -3,6 +3,7 @@ import { useApp } from "@/context/AppContext";
 import { useQuicklinkActions } from "@/screens/quicklinks/useQuicklinkActions";
 import { useSnippetActions } from "@/screens/snippets/useSnippetActions";
 import { useProcessActions } from "@/screens/processes/useProcessActions";
+import { useEmojiActions } from "@/screens/emoji/useEmojiActions";
 import type { ActionGroup } from "./actions";
 
 /**
@@ -24,15 +25,19 @@ export function useExtensionActions(query: string): ExtensionActions {
   const snippets = useSnippetActions(query);
   // Scanning /proc is expensive: don't even search when the extension is off.
   const processes = useProcessActions(query, enabled("processes"));
+  const emoji = useEmojiActions(query, enabled("emoji"));
 
   return useMemo(() => {
     const providers: [string, ActionGroup[]][] = [
+      // Order matters among groups of the same position: snippets come
+      // before emoji so an exact ":sig" snippet beats the ":" emoji shorthand.
       ["processes", processes],
       ["snippets", snippets],
+      ["emoji", emoji],
       ["quicklinks", quicklinks],
     ];
     const groups = providers.filter(([screen]) => enabled(screen)).flatMap(([, g]) => g);
     const at = (pos: ActionGroup["position"]) => groups.filter((g) => g.position === pos && g.items.length > 0);
     return { top: at("top"), auto: at("auto"), bottom: at("bottom") };
-  }, [exts, quicklinks, snippets, processes]);
+  }, [exts, quicklinks, snippets, processes, emoji]);
 }

@@ -170,8 +170,8 @@ export function SettingsScreen() {
             {transparency && (
               <div className="flex items-center py-3.5 border-b border-zinc-200/60 dark:border-zinc-800/60">
                 <div className="flex-1 pr-4">
-                  <div className="text-sm font-medium text-zinc-800 dark:text-zinc-100">Intensidade</div>
-                  <div className="text-xs text-zinc-500 mt-0.5 leading-snug">Quantidade de transparência do fundo</div>
+                  <div className="text-sm font-medium text-zinc-800 dark:text-zinc-100">Opacidade do fundo</div>
+                  <div className="text-xs text-zinc-500 mt-0.5 leading-snug">Quanto maior, menos se vê o que está atrás</div>
                 </div>
                 <div className="flex items-center gap-3 w-44">
                   <input

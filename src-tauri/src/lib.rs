@@ -26,6 +26,8 @@ pub fn run() {
             core::shortcuts::get_shortcuts,
             core::shortcuts::save_shortcut,
             core::shortcuts::reset_shortcuts,
+            core::shortcuts::suspend_shortcuts,
+            core::shortcuts::resume_shortcuts,
             core::clipboard::get_clipboard_history,
             core::clipboard::delete_clipboard_item,
             core::clipboard::clear_clipboard_history,

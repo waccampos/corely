@@ -1,5 +1,6 @@
 import { Kbd } from "@/components/ui/kbd";
 import { useState, useEffect, useRef } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { captureCombo } from "../lib.settings";
 
 export function ShortcutRow({
@@ -18,7 +19,11 @@ export function ShortcutRow({
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (editing) ref.current?.focus();
+    if (!editing) return;
+    ref.current?.focus();
+    // Global shortcuts would swallow an existing combination: pause them.
+    invoke("suspend_shortcuts").catch(() => {});
+    return () => { invoke("resume_shortcuts").catch(() => {}); };
   }, [editing]);
 
   const handleKeyDown = async (e: React.KeyboardEvent) => {

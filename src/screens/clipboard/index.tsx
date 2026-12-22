@@ -215,7 +215,7 @@ export function ClipboardScreen() {
                 </Button>
               </div>
 
-              <div className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 font-mono text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed overflow-y-auto break-all bg-zinc-50 dark:bg-zinc-900/80">
+              <div className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-800 p-3 font-mono text-xs text-zinc-800 dark:text-zinc-200 leading-relaxed overflow-y-auto whitespace-pre-wrap break-words bg-zinc-50 dark:bg-zinc-900/80">
                 {sel.content}
               </div>
 

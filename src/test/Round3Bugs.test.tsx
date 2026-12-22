@@ -106,3 +106,49 @@ describe("#43 script lento não esconde o Corely depois que a pessoa seguiu em f
     expect(mockInvoke).not.toHaveBeenCalledWith("hide_window");
   });
 });
+
+import { scoreWithSynonyms, rank } from "@/screens/launcher/search";
+import { ClipboardScreen } from "@/screens/clipboard";
+import { ShortcutRow } from "@/screens/settings/components/shortcutRow";
+
+describe("#44 sinônimo não casa no meio da palavra", () => {
+  it("'bloquear' não traz Clocks; traz Bloquear tela", () => {
+    const items = [{ name: "Clocks", kw: ["time", "world clock"] }, { name: "Bloquear tela", kw: ["lock"] }];
+    const out = rank(items, (i) => scoreWithSynonyms("bloquear", i.name, i.kw), (i) => i.name);
+    expect(out.map((i) => i.name)).toEqual(["Bloquear tela"]);
+  });
+});
+
+describe("#45 prévia do histórico mantém as quebras de linha", () => {
+  it("usa whitespace-pre-wrap e não corta palavras", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    mockInvoke.mockImplementation((cmd: string) =>
+      Promise.resolve(cmd === "get_clipboard_history" ? [{ id: 1, type: "text", content: "linha 1\nlinha 2", timestamp: 0 }] : null)
+    );
+    render(<ClipboardScreen />);
+    const preview = (await screen.findAllByText(/linha 1/)).map((el) => el.closest("div")!).find((d) => d.className.includes("pre-wrap"));
+    expect(preview).toBeTruthy();
+    expect(preview!.className).not.toMatch(/break-all/);
+  });
+});
+
+describe("#46 editar atalho pausa os atalhos globais", () => {
+  it("suspende ao começar a edição e retoma ao terminar", async () => {
+    const user = userEvent.setup();
+    render(<ShortcutRow action="Abrir Corely" keys={["⌃", "\\"]} onSave={async () => null} />);
+    await user.click(screen.getByLabelText("Editar atalho Abrir Corely"));
+    expect(mockInvoke).toHaveBeenCalledWith("suspend_shortcuts");
+    expect(mockInvoke).not.toHaveBeenCalledWith("resume_shortcuts");
+    fireEvent.keyDown(screen.getByLabelText("Novo atalho para Abrir Corely"), { key: "Escape" });
+    await vi.waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("resume_shortcuts"));
+  });
+});
+
+describe("#47 o Enter que abre uma tela não vaza para ela", () => {
+  it("Enter no launcher tem o padrão cancelado", async () => {
+    render(<AppProvider><LauncherScreen /></AppProvider>);
+    const ev = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    search().dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+  });
+});

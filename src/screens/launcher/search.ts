@@ -76,7 +76,8 @@ export function scoreWithSynonyms(q: string, name: string, extras: string[] = []
   let best = scoreText(q, name, extras);
   for (const alt of expandQuery(q).slice(1)) {
     const s = scoreText(alt, name, extras);
-    if (s !== null) best = Math.min(best ?? 99, Math.max(s, 3));
+    // Synonyms must start a word: "bloquear" → "lock" must not match "C-lock-s".
+    if (s !== null && s < 4) best = Math.min(best ?? 99, Math.max(s, 3));
   }
   return best;
 }

@@ -239,6 +239,20 @@ pub fn save_shortcut(app: tauri::AppHandle, index: usize, keys: Vec<String>) -> 
     write_shortcuts(&app, &shortcuts)
 }
 
+/// While a shortcut is being edited in Settings, global shortcuts are off:
+/// otherwise pressing an existing combination runs it (and closes the
+/// screen) instead of reaching the editor.
+#[tauri::command]
+pub fn suspend_shortcuts(app: tauri::AppHandle) {
+    let _ = app.global_shortcut().unregister_all();
+}
+
+#[tauri::command]
+pub fn resume_shortcuts(app: tauri::AppHandle) {
+    let shortcuts = read_shortcuts(&app);
+    register_all(&app, &shortcuts);
+}
+
 #[tauri::command]
 pub fn reset_shortcuts(app: tauri::AppHandle) -> Result<Vec<ShortcutEntry>, String> {
     let defs = defaults();

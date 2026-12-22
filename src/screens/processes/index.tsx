@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useExpiringState } from "@/hooks/useExpiringState";
+import { isKeyboardClick, useConfirm } from "@/hooks/useConfirm";
 import { findProcesses, killProcess, topProcesses } from "@/lib/api";
 import type { ProcessInfo } from "@/types/backend";
 import { GhostButton, SearchField } from "@/components/ui/field";
@@ -45,6 +46,14 @@ export function ProcessesScreen() {
   // Session-critical processes need a second click within a few seconds.
   const [confirm, setConfirm] = useExpiringState<number>(4000);
 
+  const { pending, confirm: confirmKey } = useConfirm();
+
+  /** Any keyboard kill needs a second Enter; a click only on critical ones. */
+  const press = (e: React.MouseEvent, p: ProcessInfo, force: boolean) => {
+    if (!isKeyboardClick(e)) void kill(p, force);
+    else if (confirmKey(`${force} ${p.pid}`)) void signal(p, force);
+  };
+
   const kill = async (p: ProcessInfo, force: boolean) => {
     if (p.critical && confirm !== p.pid) {
       setConfirm(p.pid);
@@ -52,6 +61,10 @@ export function ProcessesScreen() {
       return;
     }
     setConfirm(null);
+    await signal(p, force);
+  };
+
+  const signal = async (p: ProcessInfo, force: boolean) => {
     try {
       await killProcess(p.pid, force);
       setError(null);
@@ -104,6 +117,9 @@ export function ProcessesScreen() {
                   {p.name}
                 </span>
                 <span className="text-[10px] font-mono text-zinc-500">PID {p.pid}</span>
+                {pending?.endsWith(` ${p.pid}`) && (
+                  <span className="text-[10px] text-red-500">Pressione Enter de novo para confirmar</span>
+                )}
                 {p.critical && <span className="text-[10px] text-amber-500">sessão</span>}
                 {p.ports.length > 0 && (
                   <span className="text-[10px] font-mono text-[var(--accent-color)]">
@@ -116,12 +132,12 @@ export function ProcessesScreen() {
             <span className="text-xs font-mono text-zinc-500 w-16 text-right">
               {formatMemory(p.memoryKb)}
             </span>
-            <GhostButton aria-label={`Encerrar ${p.name} ${p.pid}`} onClick={() => kill(p, false)}>
+            <GhostButton aria-label={`Encerrar ${p.name} ${p.pid}`} onClick={(e) => press(e, p, false)}>
               Encerrar
             </GhostButton>
             <GhostButton
               aria-label={`Forçar ${p.name} ${p.pid}`}
-              onClick={() => kill(p, true)}
+              onClick={(e) => press(e, p, true)}
               className="hover:text-red-500"
             >
               Forçar

@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { ClipboardIcon, Copy, Trash2 } from "@/icons";
+import { UndoBar } from "@/components/UndoBar";
 import { SearchBar } from "@/components/SearchBar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -123,17 +124,7 @@ export function ClipboardScreen() {
           {filtered.length} {filtered.length === 1 ? "item" : "itens"}
         </span>
       </SearchBar>
-      {undo && (
-        <div
-          role="status"
-          className="flex items-center gap-3 px-4 py-1.5 text-xs bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800"
-        >
-          <span className="text-zinc-500 truncate flex-1">Item removido do histórico.</span>
-          <button onClick={restore} className="font-semibold text-[var(--accent-color)] hover:underline">
-            Desfazer
-          </button>
-        </div>
-      )}
+      {undo && <UndoBar message="Item removido do histórico." onUndo={restore} />}
 
       <div className="flex flex-1 overflow-hidden">
         {/* List */}

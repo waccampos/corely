@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { autoHideSuspended } from "@/lib/autoHide";
 import { noteUserActivity } from "@/screens/scripts/lib.scripts";
+import { useKeyboardGuards } from "@/hooks/useKeyboardGuards";
 import { useTauriEvent } from "@/hooks/useTauriEvent";
 import { hideWindow } from "@/lib/api";
 import type { Screen } from "@/context/AppContext";
@@ -42,6 +43,7 @@ const SCREENS: Record<Screen, React.FC> = {
 
 function AppShell() {
   const { theme, transparency, transparencyAmount, closeOnBlur, screen, setScreen } = useApp();
+  useKeyboardGuards();
 
   // Global "Histórico do Clipboard" shortcut (and others) ask for a screen.
   const navigate = useCallback(

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Container, ContainerAction } from "@/types/backend";
 import { GhostButton, SearchField } from "@/components/ui/field";
 import { RotateCcw } from "@/icons";
+import { isKeyboardClick, useConfirm } from "@/hooks/useConfirm";
 import { cn } from "@/lib/utils";
 import { LogsView } from "./components/LogsView";
 import { filterContainers, mainAction, stateLabel } from "./lib.docker";
@@ -12,6 +13,8 @@ export function DockerScreen() {
   const [filter, setFilter] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [logsOf, setLogsOf] = useState<Container | null>(null);
+
+  const { pending, confirm } = useConfirm();
 
   if (logsOf) return <LogsView container={logsOf} onBack={() => setLogsOf(null)} />;
 
@@ -71,7 +74,11 @@ export function DockerScreen() {
                     {c.name}
                   </span>
                   <span className="text-[10px] text-zinc-500 shrink-0">
-                    {isBusy ? `${busy[c.id]}…` : stateLabel(c)}
+                    {isBusy
+                      ? `${busy[c.id]}…`
+                      : pending?.endsWith(` ${c.id}`)
+                        ? "Pressione Enter de novo para confirmar"
+                        : stateLabel(c)}
                   </span>
                   {c.ports.length > 0 && (
                     <span className="text-[10px] font-mono text-[var(--accent-color)] truncate">
@@ -91,7 +98,10 @@ export function DockerScreen() {
                 <GhostButton
                   aria-label={`Reiniciar ${c.name}`}
                   disabled={isBusy}
-                  onClick={() => run(c, "restart", "Reiniciando")}
+                  onClick={(e) => {
+                    if (isKeyboardClick(e) && !confirm(`restart ${c.id}`)) return;
+                    run(c, "restart", "Reiniciando");
+                  }}
                 >
                   Reiniciar
                 </GhostButton>
@@ -99,7 +109,10 @@ export function DockerScreen() {
               <GhostButton
                 aria-label={`${main.label} ${c.name}`}
                 disabled={isBusy}
-                onClick={() => run(c, main.action, main.busy)}
+                onClick={(e) => {
+                  if (main.action === "stop" && isKeyboardClick(e) && !confirm(`stop ${c.id}`)) return;
+                  run(c, main.action, main.busy);
+                }}
               >
                 {main.label}
               </GhostButton>

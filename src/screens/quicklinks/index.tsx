@@ -1,6 +1,7 @@
 import { normalizeKeyword } from "@/lib/text";
 import { useState } from "react";
 import { useExpiringState } from "@/hooks/useExpiringState";
+import { UndoBar } from "@/components/UndoBar";
 import { Kbd } from "@/components/ui/kbd";
 import { GhostButton, PrimaryButton, SectionLabel, TextField } from "@/components/ui/field";
 import { Plus, Trash2, RotateCcw, ChevronRight, Pencil } from "@/icons";
@@ -56,7 +57,21 @@ export function QuicklinksScreen() {
     setError(null);
   };
 
+  /** Last removed link, offered back with "Desfazer" for a few seconds. */
+  const [undo, setUndo] = useExpiringState<{ link: Quicklink; index: number }>(6000);
+
+  const restore = () => {
+    if (!undo) return;
+    const { link, index } = undo;
+    setLinks((prev) =>
+      prev.some((l) => l.id === link.id) ? prev : [...prev.slice(0, index), link, ...prev.slice(index)],
+    );
+    setUndo(null);
+  };
+
   const remove = (id: string) => {
+    const index = links.findIndex((l) => l.id === id);
+    if (index >= 0) setUndo({ link: links[index], index });
     setLinks((prev) => prev.filter((l) => l.id !== id));
     if (id === editingId) cancelEdit();
   };
@@ -126,6 +141,8 @@ export function QuicklinksScreen() {
           )}
         </div>
       </form>
+
+      {undo && <UndoBar message={`Quicklink “${undo.link.name}” removido.`} onUndo={restore} />}
 
       <div className="flex-1 overflow-y-auto py-2">
         {links.length === 0 && (

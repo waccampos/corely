@@ -103,7 +103,9 @@ export function LauncherScreen() {
     invoke<CalcResult | null>("calculate", { query: raw })
       .then((r) => {
         if (stale) return;
-        setCalc(r ? { type: "calculator", id: "calculator", name: r.value, ...r } : null);
+        // Only a well-formed result becomes a card (never an empty/odd payload).
+        const ok = r && typeof r.value === "string" && r.value !== "" && r.kind in CALC_GROUP;
+        setCalc(ok ? { type: "calculator", id: "calculator", name: r.value, ...r } : null);
       })
       .catch(() => { if (!stale) setCalc(null); });
     return () => { stale = true; };

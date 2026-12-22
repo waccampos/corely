@@ -621,6 +621,7 @@ dependencies = [
  "chrono-tz",
  "fend-core",
  "gio 0.20.12",
+ "libc",
  "reqwest",
  "rustls",
  "serde",

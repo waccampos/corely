@@ -10,6 +10,7 @@ export type Screen =
   | "jsonformatter"
   | "quicklinks"
   | "snippets"
+  | "processes"
   | "settings";
 export type Theme = "dark" | "light";
 

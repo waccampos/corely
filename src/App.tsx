@@ -10,6 +10,7 @@ import { JsonFormatterScreen } from "@/screens/jsonformatter";
 import { SettingsScreen } from "@/screens/settings";
 import { QuicklinksScreen } from "@/screens/quicklinks";
 import { SnippetsScreen } from "@/screens/snippets";
+import { ProcessesScreen } from "@/screens/processes";
 
 const SCREENS: Record<Screen, React.FC> = {
   launcher:      LauncherScreen,
@@ -19,6 +20,7 @@ const SCREENS: Record<Screen, React.FC> = {
   jsonformatter: JsonFormatterScreen,
   quicklinks:    QuicklinksScreen,
   snippets:      SnippetsScreen,
+  processes:     ProcessesScreen,
   settings:      SettingsScreen,
 };
 

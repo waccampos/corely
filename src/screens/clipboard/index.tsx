@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/common/utils";
 import { useCopy } from "@/hooks/useCopy";
 
-import { ClipItem, TYPE_STYLES } from "./types.clipboard";
+import type { ClipItem} from "./types.clipboard";
+import { TYPE_STYLES } from "./types.clipboard";
 import { relativeTime } from "./lib.clipboard";
 
 

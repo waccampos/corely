@@ -3,9 +3,10 @@ import { Kbd } from "@/components/ui/kbd";
 import { GhostButton, PrimaryButton, SectionLabel, TextField } from "@/components/ui/field";
 import { Plus, Trash2, RotateCcw, ChevronRight, Pencil } from "@/icons";
 import { openAndHide, useQuicklinks } from "./useQuicklinkActions";
+import type {
+  Quicklink} from "./lib.quicklinks";
 import {
   DEFAULT_QUICKLINKS,
-  Quicklink,
   buildUrl,
   normalizeKeyword,
   validateQuicklink,

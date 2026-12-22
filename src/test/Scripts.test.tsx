@@ -4,7 +4,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { AppProvider, useApp } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
 import { ScriptsScreen } from "@/screens/scripts";
-import { ScriptInfo, ScriptOutput, failureMessage, matchScripts, publishRun } from "@/screens/scripts/lib.scripts";
+import type { ScriptInfo, ScriptOutput} from "@/screens/scripts/lib.scripts";
+import { failureMessage, matchScripts, publishRun } from "@/screens/scripts/lib.scripts";
 import { act } from "@testing-library/react";
 
 const mockInvoke = invoke as ReturnType<typeof vi.fn>;

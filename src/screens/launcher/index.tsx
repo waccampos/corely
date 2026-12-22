@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useApp } from "@/context/AppContext";
-import { useApps, LauncherItem, ExtensionEntry, ClipboardEntry, CalculatorEntry, CalcResult, CalcKind } from "@/hooks/useApps";
+import type { LauncherItem, ExtensionEntry, ClipboardEntry, CalculatorEntry, CalcResult, CalcKind } from "@/hooks/useApps";
+import { useApps } from "@/hooks/useApps";
 import { useLauncherKeys } from "@/hooks/useLauncherKeys";
 import { noteUserActivity } from "@/screens/scripts/lib.scripts";
 import { AppIcon } from "@/components/AppIcon";
 import { Kbd } from "@/components/ui/kbd";
 import { Search, X, ChevronRight } from "@/icons";
 import { cn } from "@/common/utils";
-import { ClipItem } from "../clipboard/types.clipboard";
+import type { ClipItem } from "../clipboard/types.clipboard";
 import { useExtensionActions } from "@/extensions/useExtensionActions";
 import { listen } from "@tauri-apps/api/event";
 import { clipMatches, fold, rank, scoreText, scoreWithSynonyms } from "./search";

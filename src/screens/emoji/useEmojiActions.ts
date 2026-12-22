@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ActionEntry } from "@/hooks/useApps";
-import { ActionGroup, copyAndHide, splitKeyword } from "@/extensions/actions";
-import { Emoji, RECENT_KEY, loadEmojis, pushRecent, searchEmojis } from "./lib.emoji";
+import type { ActionGroup} from "@/extensions/actions";
+import { copyAndHide, splitKeyword } from "@/extensions/actions";
+import type { Emoji} from "./lib.emoji";
+import { RECENT_KEY, loadEmojis, pushRecent, searchEmojis } from "./lib.emoji";
 
 const LAUNCHER_LIMIT = 8;
 

@@ -5,9 +5,10 @@ import { GhostButton, PrimaryButton, SectionLabel, TextArea, TextField } from "@
 import { Plus, Trash2, Copy, Check, Search } from "@/icons";
 import { cn } from "@/common/utils";
 import { renderSnippet, useSnippets } from "./useSnippetActions";
+import type {
+  Snippet} from "./lib.snippets";
 import {
   PLACEHOLDERS,
-  Snippet,
   normalizeKeyword,
   preview,
   validateSnippet,

@@ -2,11 +2,13 @@ import { useMemo } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ActionEntry } from "@/hooks/useApps";
 import { useStoredList } from "@/hooks/useStoredList";
-import { ActionGroup, hideWindow, splitKeyword } from "@/extensions/actions";
+import type { ActionGroup} from "@/extensions/actions";
+import { hideWindow, splitKeyword } from "@/extensions/actions";
+import type {
+  Quicklink} from "./lib.quicklinks";
 import {
   DEFAULT_QUICKLINKS,
   QUICKLINKS_KEY,
-  Quicklink,
   buildUrl,
   fallbackLink,
   hasPlaceholder,

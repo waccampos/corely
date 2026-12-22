@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ActionEntry } from "@/hooks/useApps";
 import { useApp } from "@/context/AppContext";
-import { ActionGroup, copyAndHide, hideWindow } from "@/extensions/actions";
+import type { ActionGroup} from "@/extensions/actions";
+import { copyAndHide, hideWindow } from "@/extensions/actions";
+import type {
+  ScriptInfo} from "./lib.scripts";
 import {
-  ScriptInfo,
   currentSession,
   failureMessage,
   listScripts,

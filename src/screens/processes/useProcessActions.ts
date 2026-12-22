@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ActionEntry } from "@/hooks/useApps";
-import { ActionGroup, splitKeyword } from "@/extensions/actions";
+import type { ActionGroup} from "@/extensions/actions";
+import { splitKeyword } from "@/extensions/actions";
 
 export interface ProcessInfo {
   pid: number;

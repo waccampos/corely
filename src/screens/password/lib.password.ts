@@ -1,4 +1,5 @@
-import { UPPER, LOWER, NUMS, SYMS, PasswordOpts, PasswordStrength } from "./types.password";
+import type { PasswordOpts, PasswordStrength } from "./types.password";
+import { UPPER, LOWER, NUMS, SYMS } from "./types.password";
 
 const CHARSETS = {
   upper: UPPER,

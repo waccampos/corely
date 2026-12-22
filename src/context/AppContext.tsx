@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { ACCENT_PRESETS, EXTENSIONS_DATA, Extension } from "@/data";
+import type { Extension } from "@/data";
+import { ACCENT_PRESETS, EXTENSIONS_DATA } from "@/data";
 import { check } from "@tauri-apps/plugin-updater";
 
 export type Screen =
@@ -107,7 +108,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const map: Record<number, boolean> = JSON.parse(saved);
         return EXTENSIONS_DATA.map((e) => ({ ...e, enabled: map[e.id] ?? e.enabled }));
       }
-    } catch {}
+    } catch {
+      /* corrupted value: fall back to defaults */
+    }
     return EXTENSIONS_DATA;
   });
   const [updateAvailable, setUpdateAvailable] = useState(false);
@@ -130,7 +133,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     check()
       .then((update) => {
-        console.log("[updater] check result:", update);
         if (update?.available) {
           pendingUpdate.current = update;
           setUpdateAvailable(true);

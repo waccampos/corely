@@ -5,7 +5,7 @@ import { Copy, Check, RotateCcw, Eye, EyeOff } from "@/icons";
 import { cn } from "@/common/utils";
 
 import { generate, getStrength } from "./lib.password";
-import { PasswordOpts } from "./types.password";
+import type { PasswordOpts } from "./types.password";
 import { Toggle } from "@/components/ui/toggle";
 
 export const DEFAULT_OPTS: PasswordOpts = { upper: true, lower: true, nums: true, syms: true };

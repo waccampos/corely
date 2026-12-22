@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { GhostButton, TextField } from "@/components/ui/field";
 import { Search, RotateCcw, X } from "@/icons";
-import { FindResult, ProcessInfo, formatMemory } from "./useProcessActions";
+import type { FindResult, ProcessInfo} from "./useProcessActions";
+import { formatMemory } from "./useProcessActions";
 
 const TOP_LIMIT = 40;
 const SEARCH_DELAY_MS = 200;

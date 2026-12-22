@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import { GhostButton, PrimaryButton, TextField } from "@/components/ui/field";
 import { RotateCcw } from "@/icons";
-import {
+import type {
   ScriptInfo,
-  ScriptRun,
+  ScriptRun} from "./lib.scripts";
+import {
   listScripts,
   runScript,
   subscribeRuns,

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LauncherItem } from "@/hooks/useApps";
+import type { LauncherItem } from "@/hooks/useApps";
 
 interface AppIconProps {
   app: LauncherItem;

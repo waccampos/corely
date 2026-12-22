@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Shortcut } from "@/data";
+import type { Shortcut } from "@/data";
 
 export function useShortcuts() {
   const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);

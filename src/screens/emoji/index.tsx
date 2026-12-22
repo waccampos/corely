@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useCopy } from "@/hooks/useCopy";
 import { TextField } from "@/components/ui/field";
 import { Search } from "@/icons";
-import { Emoji, searchEmojis } from "./lib.emoji";
+import type { Emoji} from "./lib.emoji";
+import { searchEmojis } from "./lib.emoji";
 import { copyEmoji, loadRecent, rememberEmoji, useEmojiIndex } from "./useEmojiActions";
 
 const GRID_LIMIT = 240;

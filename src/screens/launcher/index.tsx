@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SearchBar } from "@/components/SearchBar";
 import { SectionLabel } from "@/components/ui/field";
 import { useApp } from "@/context/AppContext";
+import { useListNavigation } from "@/hooks/useListNavigation";
 import { useExtensionActions } from "@/extensions/useExtensionActions";
 import { Search } from "@/icons";
 import { hideWindow } from "@/lib/api";
@@ -15,22 +16,18 @@ import { useApps } from "./useApps";
 import { useAnswer } from "./useAnswer";
 import { useClipboardHistory } from "./useClipboardHistory";
 import { useFileSearch } from "./useFileSearch";
-import { useLauncherKeys } from "./useLauncherKeys";
 import { useRunItem } from "./useRunItem";
 
 export function LauncherScreen() {
   const { compact, showIcons, exts, fileSearch, maxResults } = useApp();
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const selectedRef = useRef<HTMLDivElement>(null);
 
   const { apps, loading } = useApps();
   const files = useFileSearch(query, fileSearch);
   const clipHistory = useClipboardHistory();
   const answer = useAnswer(query);
   const actions = useExtensionActions(query);
-  const { run, error, running, confirming } = useRunItem({ query, setQuery, selected });
 
   const q = fold(query);
   const matchedApps = useMemo(() => matchApps(q, apps), [q, apps]);
@@ -47,11 +44,31 @@ export function LauncherScreen() {
       }),
     [q, answer, actions, matchedApps, files, exts, clipHistory, maxResults],
   );
-  const results = useMemo(() => Object.values(groups).flat(), [groups]);
+  // Different kinds of item can share an id: the group tells them apart.
+  const results = useMemo(
+    () =>
+      Object.entries(groups).flatMap(([title, items]) =>
+        items.map((item) => ({ key: `${title}/${item.id}`, item })),
+      ),
+    [groups],
+  );
 
-  useEffect(() => {
-    selectedRef.current?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+  const nav = useListNavigation({
+    items: results,
+    getId: (r) => r.key,
+    query,
+    setQuery,
+    onEnter: ({ item }) => run(item),
+  });
+  const { run, error, running, confirming } = useRunItem({ query, setQuery, selectedId: nav.selectedId });
+  const { ref: homeRef, ...homeProps } = nav.homeProps;
+  const setInput = useCallback(
+    (el: HTMLInputElement | null) => {
+      inputRef.current = el;
+      homeRef(el);
+    },
+    [homeRef],
+  );
 
   useEffect(() => {
     // Setting the selection forces WebKitGTK to commit native input state
@@ -71,33 +88,24 @@ export function LauncherScreen() {
   }, []);
 
   useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+    const closeOnEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
-      if (query.trim().length > 0) {
-        setQuery("");
-      } else {
-        hideWindow();
-      }
+      hideWindow();
     };
-    document.addEventListener("keydown", handleEsc);
-    return () => document.removeEventListener("keydown", handleEsc);
-  }, [query]);
+    window.addEventListener("keydown", closeOnEsc);
+    return () => window.removeEventListener("keydown", closeOnEsc);
+  }, []);
 
-  useEffect(() => {
-    setSelected(0);
-    noteUserActivity();
-  }, [query]);
-
-  const handleKey = useLauncherKeys({ filtered: results, selected, setSelected, openApp: run });
+  useEffect(() => noteUserActivity(), [query]);
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden">
       <SearchBar
-        ref={inputRef}
+        {...homeProps}
+        ref={setInput}
         value={query}
         onValueChange={setQuery}
-        onKeyDown={handleKey}
         placeholder="Buscar apps, arquivos, ações..."
       />
 
@@ -118,12 +126,11 @@ export function LauncherScreen() {
             <div key={title}>
               <SectionLabel className="px-4 pt-3 pb-1 mb-0 text-zinc-600">{title}</SectionLabel>
               {items.map((item) => {
-                const idx = results.indexOf(item);
+                const i = results.findIndex((r) => r.item === item);
                 const row = {
-                  selected: idx === selected,
-                  onHover: () => setSelected(idx),
+                  selected: results[i].key === nav.selectedId,
+                  rowProps: nav.rowProps(results[i], i),
                   onRun: () => run(item),
-                  ref: idx === selected ? selectedRef : null,
                 };
                 return item.type === "answer" ? (
                   <AnswerCard key={item.id} item={item} {...row} />
@@ -144,7 +151,7 @@ export function LauncherScreen() {
       </div>
 
       <LauncherFooter
-        item={results[selected]}
+        item={nav.selected?.item}
         confirming={confirming !== null}
         hasQuery={query !== ""}
         running={running}

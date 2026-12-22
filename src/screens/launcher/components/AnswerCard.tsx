@@ -1,20 +1,18 @@
-import type { Ref } from "react";
+import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 import type { AnswerEntry } from "@/types/launcher";
 
 interface AnswerCardProps {
   item: AnswerEntry;
   selected: boolean;
-  onHover: () => void;
+  rowProps: ComponentProps<"div">;
   onRun: () => void;
-  ref?: Ref<HTMLDivElement>;
 }
 
-export function AnswerCard({ item, selected, onHover, onRun, ref }: AnswerCardProps) {
+export function AnswerCard({ item, selected, rowProps, onRun }: AnswerCardProps) {
   return (
     <div
-      ref={ref}
-      onMouseEnter={onHover}
+      {...rowProps}
       onClick={onRun}
       className={cn(
         "mx-3 my-1 flex items-center gap-4 rounded-lg px-4 py-3 cursor-default border transition-all duration-75",

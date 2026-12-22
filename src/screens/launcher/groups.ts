@@ -2,6 +2,7 @@ import type { Extension } from "@/data";
 import type { ExtensionActions } from "@/extensions/useExtensionActions";
 import type { AnswerKind, ClipItem } from "@/types/backend";
 import type { AnswerEntry, ClipboardEntry, ExtensionEntry, LauncherItem } from "@/types/launcher";
+import { fold } from "@/lib/text";
 import { clipMatches, rank, scoreText, scoreWithSynonyms } from "./search";
 
 /** Group title for each kind of answer. */
@@ -111,7 +112,12 @@ export function buildGroups({
   const autoOnTop = appClaimsQuery ? [] : actions.auto;
   const autoBelow = appClaimsQuery ? actions.auto : [];
 
+  // The full name of an extension beats apps that only match a synonym.
+  const named = (item: LauncherItem) => fold(item.name) === q;
+  const extensionFirst = !!q && extensions.some(named) && !(buckets["Aplicativos"] ?? []).some(named);
+
   if (answer) g[ANSWER_GROUP[answer.kind]] = [answer];
+  if (extensionFirst) g["Extensões"] = extensions.slice(0, maxResults);
   for (const grp of [...actions.top, ...autoOnTop]) g[grp.title] = grp.items.slice(0, maxResults);
   if (buckets["Aplicativos"]) g["Aplicativos"] = buckets["Aplicativos"].slice(0, maxResults);
   if (extensions.length > 0) g["Extensões"] = extensions.slice(0, maxResults);

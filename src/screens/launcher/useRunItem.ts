@@ -7,11 +7,12 @@ import type { ActionEntry, LauncherItem } from "@/types/launcher";
 interface Options {
   query: string;
   setQuery: (query: string) => void;
-  selected: number;
+  /** Marked row: leaving it cancels a confirmation. */
+  selectedId: string | null;
 }
 
 /** Runs launcher items and tracks what the footer says about it. */
-export function useRunItem({ query, setQuery, selected }: Options) {
+export function useRunItem({ query, setQuery, selectedId }: Options) {
   const { setScreen } = useApp();
   const [error, setError] = useExpiringState<string>(5000);
   /** Name of the action still running (scripts can take seconds). */
@@ -20,7 +21,7 @@ export function useRunItem({ query, setQuery, selected }: Options) {
   const [confirming, setConfirming] = useState<string | null>(null);
 
   useEffect(() => setError(null), [query, setError]);
-  useEffect(() => setConfirming(null), [query, selected]);
+  useEffect(() => setConfirming(null), [query, selectedId]);
 
   const runAction = (item: ActionEntry) => {
     setError(null);

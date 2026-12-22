@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ComponentProps } from "react";
 import { ChevronRight } from "@/icons";
 import { cn } from "@/lib/utils";
 import type { AnswerEntry, LauncherItem } from "@/types/launcher";
@@ -19,9 +19,8 @@ interface ResultRowProps {
   confirming: boolean;
   compact: boolean;
   showIcons: boolean;
-  onHover: () => void;
+  rowProps: ComponentProps<"div">;
   onRun: () => void;
-  ref?: Ref<HTMLDivElement>;
 }
 
 export function ResultRow({
@@ -30,16 +29,14 @@ export function ResultRow({
   confirming,
   compact,
   showIcons,
-  onHover,
+  rowProps,
   onRun,
-  ref,
 }: ResultRowProps) {
   const subtitle = subtitleOf(item);
 
   return (
     <div
-      ref={ref}
-      onMouseEnter={onHover}
+      {...rowProps}
       onClick={onRun}
       className={cn(
         "flex items-center gap-3 px-4 cursor-default transition-all duration-75 border-l-2",

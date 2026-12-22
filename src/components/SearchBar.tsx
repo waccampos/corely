@@ -19,7 +19,14 @@ export function SearchBar({ value, onValueChange, children, ...props }: SearchBa
       />
       {value && (
         <button
-          onClick={() => onValueChange("")}
+          // Esc and the text itself already do this from the keyboard.
+          tabIndex={-1}
+          aria-label="Limpar busca"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            onValueChange("");
+            e.currentTarget.parentElement?.querySelector("input")?.focus();
+          }}
           className="text-zinc-500 hover:text-zinc-300 transition-colors"
         >
           <X size={14} />

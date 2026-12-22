@@ -6,20 +6,24 @@
 //! queries ever touch the network, and only when cached rates are stale.
 
 mod colors;
-pub mod currency;
+pub mod commands;
+mod currency;
 mod dates;
 mod math;
-pub mod text;
+mod refresh;
+mod text;
 mod timezone;
 mod units_pt;
 
 use std::sync::Arc;
 
-use chrono::{DateTime, FixedOffset, Local};
+use chrono::{DateTime, FixedOffset};
 use serde::Serialize;
-use tauri::State;
 
-use currency::{CurrencyState, Snapshot};
+use currency::Snapshot;
+
+pub use currency::CurrencyState;
+pub use refresh::start as start_currency_refresh;
 
 const MAX_QUERY_LEN: usize = 256;
 
@@ -93,20 +97,6 @@ pub fn evaluate(query: &str, env: &Env) -> Option<Answer> {
         return currency::evaluate(&rw, env.rates.as_ref()?, env.now.timestamp());
     }
     math::evaluate(q)
-}
-
-#[tauri::command]
-pub async fn get_answer(query: String, state: State<'_, CurrencyState>) -> Result<Option<Answer>, String> {
-    let snapshot = state.snapshot();
-    if currency::rewrite(&query, snapshot.as_deref().map(|s| &s.rates)).is_some() {
-        // Always try for current rates; falls back to the cached ones.
-        state.ensure_fresh().await;
-    }
-    let env = Env {
-        now: Local::now().fixed_offset(),
-        rates: state.snapshot(),
-    };
-    Ok(evaluate(&query, &env))
 }
 
 #[cfg(test)]

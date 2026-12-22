@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useUndoKey } from "@/components/UndoBar";
 import { KeyHints } from "@/components/KeyHints";
+import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { useFocusNavigation } from "@/hooks/useFocusNavigation";
 import { cancelTimer, createTimer, listTimers } from "@/lib/api";
 import type { Timer } from "@/types/backend";
@@ -65,6 +66,7 @@ export function TimersScreen() {
   };
 
   const inputRef = useRef<HTMLInputElement>(null);
+  useUnsavedWork(input.trim() !== "");
   const { panelProps } = useFocusNavigation({ primary: true });
 
   const cancel = async (t: Timer) => {

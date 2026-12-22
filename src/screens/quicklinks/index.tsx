@@ -1,6 +1,7 @@
 import { normalizeKeyword } from "@/lib/text";
 import { useRef, useState } from "react";
 import { KeyHints } from "@/components/KeyHints";
+import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { useFocusNavigation } from "@/hooks/useFocusNavigation";
 import { useListNavigation } from "@/hooks/useListNavigation";
 import { rowClass } from "@/lib/navigation";
@@ -25,6 +26,8 @@ export function QuicklinksScreen() {
 
   /** Quicklink being edited in the form (null: the form adds a new one). */
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  useUnsavedWork(editingId !== null || Object.values(draft).some((v) => v.trim() !== ""));
 
   const save = () => {
     // Editing: the link's own keyword isn't a duplicate.

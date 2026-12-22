@@ -10,10 +10,18 @@ use super::store::{
     defaults, read_shortcuts, write_shortcuts, ShortcutEntry, CLIPBOARD_HISTORY, OPEN_CORELY,
 };
 
+/// Opening this way starts at the launcher; the clipboard shortcut and the
+/// tray don't.
+fn toggle_corely<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    if window::toggle(app) {
+        let _ = app.emit("corely://opened", ());
+    }
+}
+
 /// What a global shortcut does when pressed.
 fn on_press<R: tauri::Runtime>(action: &str, app: &tauri::AppHandle<R>) {
     match action {
-        OPEN_CORELY => window::toggle(app),
+        OPEN_CORELY => toggle_corely(app),
         CLIPBOARD_HISTORY => {
             window::show(app);
             let _ = app.emit("corely://navigate", "clipboard");

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { KeyHints } from "@/components/KeyHints";
+import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { useFocusNavigation } from "@/hooks/useFocusNavigation";
 
 import { useCopy } from "@/hooks/useCopy";
@@ -71,6 +72,7 @@ export function JsonFormatterScreen() {
     setTimeout(() => convert(text, indent), 0);
   };
 
+  useUnsavedWork(input.trim() !== "");
   const { panelProps } = useFocusNavigation({ primary: true });
 
   return (

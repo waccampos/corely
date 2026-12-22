@@ -3,6 +3,7 @@ import { SearchBar } from "@/components/SearchBar";
 import { SectionLabel } from "@/components/ui/field";
 import { useApp } from "@/context/AppContext";
 import { useListNavigation } from "@/hooks/useListNavigation";
+import { useTauriEvent } from "@/hooks/useTauriEvent";
 import { useExtensionActions } from "@/extensions/useExtensionActions";
 import { Search } from "@/icons";
 import { hideWindow } from "@/lib/api";
@@ -61,6 +62,11 @@ export function LauncherScreen() {
     onEnter: ({ item }) => run(item),
   });
   const { run, error, running, confirming } = useRunItem({ query, setQuery, selectedId: nav.selectedId });
+  const { select } = nav;
+  useTauriEvent(
+    "corely://opened",
+    useCallback(() => select(null), [select]),
+  );
   const { ref: homeRef, ...homeProps } = nav.homeProps;
   const setInput = useCallback(
     (el: HTMLInputElement | null) => {

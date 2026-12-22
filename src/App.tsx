@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 import { autoHideSuspended } from "@/lib/autoHide";
 import { noteUserActivity } from "@/screens/scripts/lib.scripts";
 import { useKeyboardGuards } from "@/hooks/useKeyboardGuards";
+import { hasUnsavedWork } from "@/hooks/useUnsavedWork";
 import { useTauriEvent } from "@/hooks/useTauriEvent";
 import { hideWindow } from "@/lib/api";
 import type { Screen } from "@/context/AppContext";
@@ -54,11 +55,17 @@ function AppShell() {
   );
   useTauriEvent("corely://navigate", navigate);
 
+  // The main shortcut always starts at the launcher, unless something is
+  // half-written: then it brings that screen back.
+  const startOver = useCallback(() => {
+    if (!hasUnsavedWork()) setScreen("launcher");
+  }, [setScreen]);
+  useTauriEvent("corely://opened", startOver);
+
   // A slow script finishing after the user moved on must not hide Corely.
   useEffect(() => noteUserActivity(), [screen]);
 
-  // The window keeps its screen when it regains focus: going back to the
-  // launcher every time threw away unsaved work (snippet edits, JSON input).
+  // Just regaining focus (tray, a dialog that closed) keeps the screen.
 
   useEffect(() => {
     if (screen === "launcher") return;

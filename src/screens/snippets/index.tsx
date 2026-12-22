@@ -5,6 +5,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { GhostButton, SearchField } from "@/components/ui/field";
 import { KeyHints } from "@/components/KeyHints";
 import { useUndoKey } from "@/components/UndoBar";
+import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { useFocusNavigation } from "@/hooks/useFocusNavigation";
 import { useListNavigation } from "@/hooks/useListNavigation";
 import { rowClass } from "@/lib/navigation";
@@ -118,6 +119,8 @@ export function SnippetsScreen() {
     else select(null);
     nameRef.current?.focus();
   };
+
+  useUnsavedWork(dirty);
 
   /** Shows `snippet` in the editor (null: a blank one), dropping the draft. */
   const open = (snippet: Snippet | null) => {

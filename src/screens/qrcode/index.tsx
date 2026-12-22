@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { KeyHints } from "@/components/KeyHints";
+import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { useFocusNavigation } from "@/hooks/useFocusNavigation";
 import { copyQr, generateQr, saveQr } from "@/lib/api";
 import { useExpiringState } from "@/hooks/useExpiringState";
@@ -59,6 +60,7 @@ export function QrCodeScreen() {
   };
 
   const copyImage = () => attempt(() => copyQr(text).then(() => "Imagem copiada."));
+  useUnsavedWork(text.trim() !== "");
   const { panelProps } = useFocusNavigation({ primary: true });
 
   return (

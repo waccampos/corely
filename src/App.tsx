@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { autoHideSuspended } from "@/lib/autoHide";
+import { noteUserActivity } from "@/screens/scripts/lib.scripts";
 import { listen } from "@tauri-apps/api/event";
 import { AppProvider, useApp, Screen } from "@/context/AppContext";
 import { Titlebar } from "@/components/Titlebar";
@@ -42,6 +43,9 @@ function AppShell() {
     }).catch(() => () => {});
     return () => { off.then((fn) => fn()); };
   }, [setScreen]);
+
+  // A slow script finishing after the user moved on must not hide Corely.
+  useEffect(() => noteUserActivity(), [screen]);
 
   // The window keeps its screen when it regains focus: going back to the
   // launcher every time threw away unsaved work (snippet edits, JSON input).

@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useApp } from "@/context/AppContext";
 import { useApps, LauncherItem, ExtensionEntry, ClipboardEntry, CalculatorEntry, CalcResult, CalcKind } from "@/hooks/useApps";
 import { useLauncherKeys } from "@/hooks/useLauncherKeys";
+import { noteUserActivity } from "@/screens/scripts/lib.scripts";
 import { AppIcon } from "@/components/AppIcon";
 import { Kbd } from "@/components/ui/kbd";
 import { Search, X, ChevronRight } from "@/icons";
@@ -241,6 +242,7 @@ export function LauncherScreen() {
     setSelected(0);
     setActionError(null);
     setConfirming(null);
+    noteUserActivity();
   }, [query]);
   useEffect(() => setConfirming(null), [selected]);
 

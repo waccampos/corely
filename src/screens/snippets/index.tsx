@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCopy } from "@/hooks/useCopy";
 import { Kbd } from "@/components/ui/kbd";
 import { GhostButton, PrimaryButton, SectionLabel, TextArea, TextField } from "@/components/ui/field";
@@ -91,8 +91,29 @@ export function SnippetsScreen() {
     return true;
   }
 
+  /** Last deleted snippet, offered back with "Desfazer" for a few seconds. */
+  const [undo, setUndo] = useState<{ snippet: Snippet; index: number } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(t);
+  }, [undo]);
+
+  const restore = () => {
+    if (!undo) return;
+    const { snippet, index } = undo;
+    setSnippets((prev) => (prev.some((s) => s.id === snippet.id) ? prev : [...prev.slice(0, index), snippet, ...prev.slice(index)]));
+    setSelectedId(snippet.id);
+    setDraft({ keyword: snippet.keyword, name: snippet.name, content: snippet.content });
+    setError(null);
+    setSaved(false);
+    setUndo(null);
+  };
+
   const remove = () => {
     if (!selectedId) return;
+    const index = snippets.findIndex((s) => s.id === selectedId);
+    if (index >= 0) setUndo({ snippet: snippets[index], index });
     const rest = snippets.filter((s) => s.id !== selectedId);
     setSnippets(rest);
     // Deleting discards the draft: don't route through select()'s auto-save.
@@ -103,9 +124,22 @@ export function SnippetsScreen() {
     setSaved(false);
   };
 
+  const contentRef = useRef<HTMLTextAreaElement>(null);
+
+  /** Inserts at the cursor (replacing a selection), like typing would. */
   const insertPlaceholder = (token: string) => {
-    setDraft((d) => ({ ...d, content: d.content + token }));
+    const el = contentRef.current;
+    const content = draft.content;
+    const start = el ? el.selectionStart : content.length;
+    const end = el ? el.selectionEnd : content.length;
+    setDraft({ ...draft, content: content.slice(0, start) + token + content.slice(end) });
     setSaved(false);
+    // Put the cursor right after the inserted token.
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(start + token.length, start + token.length);
+    });
   };
 
   return (
@@ -176,6 +210,7 @@ export function SnippetsScreen() {
           />
         </div>
         <TextArea
+          ref={contentRef}
           aria-label="Conteúdo"
           placeholder="Texto do snippet…"
           value={draft.content}
@@ -214,6 +249,13 @@ export function SnippetsScreen() {
         <div className="text-[11px] min-h-4">
           {error ? (
             <span role="alert" className="text-red-500">{error}</span>
+          ) : undo ? (
+            <span role="status" className="text-zinc-500">
+              Snippet “{undo.snippet.name || undo.snippet.keyword}” excluído.{" "}
+              <button type="button" onClick={restore} className="font-semibold text-[var(--accent-color)] hover:underline">
+                Desfazer
+              </button>
+            </span>
           ) : (
             <span className="text-zinc-500">No launcher, digite a palavra-chave ou o nome e tecle Enter para copiar.</span>
           )}

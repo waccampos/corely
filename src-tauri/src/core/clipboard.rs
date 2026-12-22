@@ -178,14 +178,8 @@ pub fn restore_clipboard_item(item: ClipItem, index: usize) {
 /// the text is in the clipboard either way.
 #[tauri::command]
 pub async fn paste_text(app: AppHandle, text: String) -> Result<(), String> {
-    use tauri::Manager;
     write_clipboard(text)?;
-    let hide = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        if let Some(w) = hide.get_webview_window("main") {
-            let _ = w.hide();
-        }
-    });
+    crate::core::window::hide(&app);
     #[cfg(target_os = "linux")]
     {
         let wayland = std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland"));
@@ -200,18 +194,53 @@ pub async fn paste_text(app: AppHandle, text: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Terminals paste with Ctrl+Shift+V (Ctrl+V is "insert next char
+/// literally" there). Matched on the window's WM_CLASS.
+pub fn is_terminal_class(class: &str) -> bool {
+    let c = class.to_lowercase();
+    c.contains("term")
+        || [
+            "kgx", "console", "konsole", "kitty", "alacritty", "tilix", "ptyxis", "ghostty",
+            "guake", "tilda", "foot", "warp", "urxvt", "rxvt", "st-256color", "blackbox",
+        ]
+        .iter()
+        .any(|t| c == *t || c.ends_with(&format!(".{t}")))
+}
+
 #[cfg(target_os = "linux")]
 fn send_ctrl_v() -> Option<()> {
     use x11rb::connection::Connection;
-    use x11rb::protocol::xproto::{ConnectionExt as _, KEY_PRESS_EVENT, KEY_RELEASE_EVENT};
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _, KEY_PRESS_EVENT, KEY_RELEASE_EVENT};
     use x11rb::protocol::xtest::ConnectionExt as _;
     use x11rb::rust_connection::RustConnection;
 
     const XK_CONTROL_L: u32 = 0xffe3;
+    const XK_SHIFT_L: u32 = 0xffe1;
     const XK_V: u32 = 0x0076;
     let (conn, screen) = RustConnection::connect(None).ok()?;
     let setup = conn.setup();
     let root = setup.roots[screen].root;
+
+    // The window that got focus back is the one receiving the paste.
+    let terminal = (|| {
+        let active = conn.intern_atom(false, b"_NET_ACTIVE_WINDOW").ok()?.reply().ok()?.atom;
+        let win = conn
+            .get_property(false, root, active, AtomEnum::WINDOW, 0, 1)
+            .ok()?
+            .reply()
+            .ok()?
+            .value32()?
+            .next()?;
+        let class = conn
+            .get_property(false, win, AtomEnum::WM_CLASS, AtomEnum::STRING, 0, 256)
+            .ok()?
+            .reply()
+            .ok()?;
+        // WM_CLASS is "instance\0class\0".
+        Some(class.value.split(|b| *b == 0).any(|part| is_terminal_class(&String::from_utf8_lossy(part))))
+    })()
+    .unwrap_or(false);
+
     let (min, max) = (setup.min_keycode, setup.max_keycode);
     let map = conn.get_keyboard_mapping(min, max - min + 1).ok()?.reply().ok()?;
     let per = map.keysyms_per_keycode as usize;
@@ -221,9 +250,17 @@ fn send_ctrl_v() -> Option<()> {
             .position(|syms| syms.contains(&sym))
             .map(|i| min + i as u8)
     };
-    let (ctrl, v) = (keycode(XK_CONTROL_L)?, keycode(XK_V)?);
-    for (kind, key) in [(KEY_PRESS_EVENT, ctrl), (KEY_PRESS_EVENT, v), (KEY_RELEASE_EVENT, v), (KEY_RELEASE_EVENT, ctrl)] {
-        conn.xtest_fake_input(kind, key, x11rb::CURRENT_TIME, root, 0, 0, 0).ok()?;
+    let (ctrl, shift, v) = (keycode(XK_CONTROL_L)?, keycode(XK_SHIFT_L)?, keycode(XK_V)?);
+    let mut keys = vec![ctrl];
+    if terminal {
+        keys.push(shift);
+    }
+    keys.push(v);
+    for &key in &keys {
+        conn.xtest_fake_input(KEY_PRESS_EVENT, key, x11rb::CURRENT_TIME, root, 0, 0, 0).ok()?;
+    }
+    for &key in keys.iter().rev() {
+        conn.xtest_fake_input(KEY_RELEASE_EVENT, key, x11rb::CURRENT_TIME, root, 0, 0, 0).ok()?;
     }
     conn.flush().ok()?;
     conn.get_input_focus().ok()?.reply().ok()?;
@@ -260,6 +297,17 @@ mod tests {
         let contents: Vec<String> = history().lock().unwrap().iter().map(|i| i.content.clone()).collect();
         assert_eq!(contents, vec!["a", "x", "b"]);
         history().lock().unwrap().clear();
+    }
+
+    #[test]
+    fn recognizes_terminals() {
+        for t in ["gnome-terminal-server", "Gnome-terminal", "kgx", "org.gnome.Console", "konsole", "kitty",
+                  "Alacritty", "xfce4-terminal", "Tilix", "com.mitchellh.ghostty", "org.gnome.Ptyxis", "XTerm"] {
+            assert!(is_terminal_class(t), "{t}");
+        }
+        for app in ["gedit", "org.gnome.TextEditor", "firefox", "Code", "Navigator", "google-chrome"] {
+            assert!(!is_terminal_class(app), "{app}");
+        }
     }
 
     #[test]

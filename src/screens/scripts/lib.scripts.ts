@@ -140,3 +140,9 @@ export async function withRunGuard<T>(script: ScriptInfo, fn: () => Promise<T>):
 let session = 0;
 if (typeof window !== "undefined") window.addEventListener("focus", () => { session++; });
 export const currentSession = () => session;
+
+/**
+ * The user moved on (typed another search, opened another screen): a script
+ * finishing now must not hide Corely or switch screens either.
+ */
+export const noteUserActivity = () => { session++; };

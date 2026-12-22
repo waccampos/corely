@@ -59,3 +59,50 @@ describe("#39 busca antiga não gruda na nova", () => {
     hasFocus.mockRestore();
   });
 });
+
+import { SnippetsScreen, discardSnippetDraft } from "@/screens/snippets";
+import { executeScript } from "@/screens/scripts/useScriptActions";
+import { noteUserActivity } from "@/screens/scripts/lib.scripts";
+
+describe("#42 excluir snippet pode ser desfeito", () => {
+  it("Excluir mostra Desfazer, que traz o snippet de volta no lugar", async () => {
+    discardSnippetDraft();
+    const user = userEvent.setup();
+    render(<AppProvider><SnippetsScreen /></AppProvider>);
+    const name = (screen.getByLabelText("Nome") as HTMLInputElement).value;
+    await user.click(screen.getByLabelText("Excluir snippet"));
+    expect(screen.queryAllByText(name).filter((el) => el.closest("button")).length).toBe(0);
+    await user.click(await screen.findByText("Desfazer"));
+    expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe(name);
+    expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+  });
+});
+
+describe("#48 variável entra no cursor", () => {
+  it("{data} é inserido onde está o cursor", async () => {
+    discardSnippetDraft();
+    const user = userEvent.setup();
+    render(<AppProvider><SnippetsScreen /></AppProvider>);
+    const content = screen.getByLabelText("Conteúdo") as HTMLTextAreaElement;
+    await user.clear(content);
+    await user.type(content, "Olá mundo");
+    content.setSelectionRange(4, 4);
+    await user.click(screen.getByRole("button", { name: "{data}" }));
+    expect(content.value).toBe("Olá {data}mundo");
+  });
+});
+
+describe("#43 script lento não esconde o Corely depois que a pessoa seguiu em frente", () => {
+  it("se a busca mudou durante a execução, não esconde", async () => {
+    let finish!: (o: unknown) => void;
+    mockInvoke.mockImplementation((cmd: string) =>
+      cmd === "run_script" ? new Promise((r) => { finish = r; }) : Promise.resolve(null)
+    );
+    const s = { path: "/s/lento.sh", fileName: "lento.sh", title: "Lento", description: null, icon: null, mode: "silent" as const, argument: null };
+    const done = executeScript(s, null, () => {});
+    noteUserActivity(); // the user typed another search
+    finish({ stdout: "", stderr: "", code: 0, timedOut: false });
+    await done;
+    expect(mockInvoke).not.toHaveBeenCalledWith("hide_window");
+  });
+});

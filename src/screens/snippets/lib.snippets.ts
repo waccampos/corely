@@ -29,9 +29,9 @@ export interface PlaceholderInfo {
 
 /** Shown in the editor; English aliases ({date}, {time}…) also work. */
 export const PLACEHOLDERS: PlaceholderInfo[] = [
-  { token: "{data}", description: "Data de hoje (21/12/2026)" },
+  { token: "{data}", description: "Data de hoje (dd/mm/aaaa)" },
   { token: "{hora}", description: "Hora atual (14:05)" },
-  { token: "{datahora}", description: "Data e hora (21/12/2026 14:05)" },
+  { token: "{datahora}", description: "Data e hora (dd/mm/aaaa hh:mm)" },
   { token: "{iso}", description: "Data ISO (2026-12-21)" },
   { token: "{diasemana}", description: "Dia da semana (segunda-feira)" },
   { token: "{clipboard}", description: "Conteúdo atual do clipboard" },

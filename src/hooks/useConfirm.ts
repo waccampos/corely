@@ -1,13 +1,13 @@
-import { useCallback } from "react";
+import { useEffect } from "react";
 import { useExpiringState } from "./useExpiringState";
 
 const CONFIRM_MS = 4000;
 
 /**
  * Risky actions only run on a second, separate Enter. Asking about another
- * action (or waiting) forgets the first one.
+ * action, waiting, or leaving `place` (the marked row) forgets the first one.
  */
-export function useConfirm() {
+export function useConfirm(place: string | null) {
   const [pending, setPending] = useExpiringState<string>(CONFIRM_MS);
 
   /** True when `key` was already waiting for its second Enter. */
@@ -15,9 +15,9 @@ export function useConfirm() {
     setPending(pending === key ? null : key);
     return pending === key;
   };
-  const cancel = useCallback(() => setPending(null), [setPending]);
+  useEffect(() => setPending(null), [place, setPending]);
 
-  return { pending, confirm, cancel };
+  return { pending, confirm };
 }
 
 /** Enter or Space on a focused button: the browser reports no mouse button presses. */

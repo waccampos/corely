@@ -1,5 +1,9 @@
 import { normalizeKeyword } from "@/lib/text";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { KeyHints } from "@/components/KeyHints";
+import { useListNavigation } from "@/hooks/useListNavigation";
+import { rowClass } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
 import { useExpiringState } from "@/hooks/useExpiringState";
 import { UndoBar } from "@/components/UndoBar";
 import { Kbd } from "@/components/ui/kbd";
@@ -42,13 +46,23 @@ export function QuicklinksScreen() {
       const link: Quicklink = { id: `custom-${Date.now()}`, ...fields };
       setLinks((prev) => [...prev, link]);
     }
-    cancelEdit();
+    if (editingId) closeForm();
+    else cancelEdit();
   };
+
+  const firstField = useRef<HTMLInputElement>(null);
 
   const startEdit = (link: Quicklink) => {
     setEditingId(link.id);
     setDraft({ keyword: link.keyword, name: link.name, url: link.url });
     setError(null);
+    firstField.current?.focus();
+    firstField.current?.select();
+  };
+
+  const closeForm = () => {
+    cancelEdit();
+    nav.focusHome();
   };
 
   const cancelEdit = () => {
@@ -66,6 +80,7 @@ export function QuicklinksScreen() {
     setLinks((prev) =>
       prev.some((l) => l.id === link.id) ? prev : [...prev.slice(0, index), link, ...prev.slice(index)],
     );
+    nav.select(link.id);
     setUndo(null);
   };
 
@@ -75,6 +90,22 @@ export function QuicklinksScreen() {
     setLinks((prev) => prev.filter((l) => l.id !== id));
     if (id === editingId) cancelEdit();
   };
+
+  const nav = useListNavigation({
+    items: links,
+    getId: (l) => l.id,
+    actions: () => ["open", "edit", "remove"],
+    skipFirstAction: true,
+    onEnter: (link, action) => {
+      if (action === "edit") startEdit(link);
+      else if (action === "remove") remove(link.id);
+      else void openAndHide(buildUrl(link, ""));
+    },
+    onEscape: () => {
+      if (editingId) cancelEdit();
+      return editingId !== null;
+    },
+  });
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -87,14 +118,14 @@ export function QuicklinksScreen() {
         onKeyDown={(e) => {
           if (e.key === "Escape" && editingId) {
             e.preventDefault();
-            e.stopPropagation();
-            cancelEdit();
+            closeForm();
           }
         }}
       >
         <SectionLabel>{editingId ? "Editar quicklink" : "Novo quicklink"}</SectionLabel>
         <div className="flex gap-2">
           <TextField
+            ref={firstField}
             aria-label="Palavra-chave"
             placeholder="kw"
             value={draft.keyword}
@@ -118,7 +149,7 @@ export function QuicklinksScreen() {
           {editingId ? (
             <>
               <PrimaryButton type="submit">Salvar</PrimaryButton>
-              <GhostButton type="button" onClick={cancelEdit}>
+              <GhostButton type="button" onClick={closeForm}>
                 Cancelar
               </GhostButton>
             </>
@@ -144,16 +175,19 @@ export function QuicklinksScreen() {
 
       {undo && <UndoBar message={`Quicklink “${undo.link.name}” removido.`} onUndo={restore} />}
 
-      <div className="flex-1 overflow-y-auto py-2">
+      <div {...nav.homeProps} tabIndex={0} className="flex-1 overflow-y-auto py-2 outline-none">
         {links.length === 0 && (
           <div className="text-sm text-zinc-500 text-center mt-10">Nenhum quicklink. Adicione um acima.</div>
         )}
         {links.map((link) => (
           <div
             key={link.id}
-            className={`group flex items-center gap-3 px-4 py-2 hover:bg-zinc-200/40 dark:hover:bg-zinc-800/40 ${
-              link.id === editingId ? "bg-[var(--accent-dim)]" : ""
-            }`}
+            {...nav.rowProps(link)}
+            className={cn(
+              "group flex items-center gap-3 px-4 py-2",
+              rowClass(link.id === nav.selectedId),
+              link.id === editingId && "bg-[var(--accent-dim)]",
+            )}
           >
             <div className="w-16 shrink-0">
               <Kbd>{link.keyword}</Kbd>
@@ -162,21 +196,40 @@ export function QuicklinksScreen() {
               <div className="text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate">{link.name}</div>
               <div className="text-xs text-zinc-500 font-mono truncate">{link.url}</div>
             </div>
-            <GhostButton aria-label={`Abrir ${link.name}`} onClick={() => openAndHide(buildUrl(link, ""))}>
+            <GhostButton
+              {...nav.actionProps(link, "open")}
+              aria-label={`Abrir ${link.name}`}
+              onClick={() => openAndHide(buildUrl(link, ""))}
+            >
               <ChevronRight size={13} />
             </GhostButton>
-            <GhostButton aria-label={`Editar ${link.name}`} onClick={() => startEdit(link)}>
+            <GhostButton
+              {...nav.actionProps(link, "edit")}
+              aria-label={`Editar ${link.name}`}
+              onClick={() => startEdit(link)}
+            >
               <Pencil size={13} />
             </GhostButton>
-            <GhostButton aria-label={`Remover ${link.name}`} onClick={() => remove(link.id)}>
+            <GhostButton
+              {...nav.actionProps(link, "remove")}
+              aria-label={`Remover ${link.name}`}
+              onClick={() => remove(link.id)}
+            >
               <Trash2 size={13} />
             </GhostButton>
           </div>
         ))}
       </div>
 
-      <div className="h-10 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-4 shrink-0">
-        <span className="text-[10px] text-zinc-600 font-mono">{links.length} quicklinks</span>
+      <KeyHints
+        keys={[
+          ["↑↓", "navegar"],
+          ["→", "ações"],
+          ["↵", nav.action === "edit" ? "editar" : nav.action === "remove" ? "remover" : "abrir"],
+          ["Esc", editingId ? "cancelar" : "voltar"],
+        ]}
+      >
+        <span className="font-mono">{links.length} quicklinks</span>
         <GhostButton
           onClick={() => {
             if (!confirmReset) {
@@ -191,7 +244,7 @@ export function QuicklinksScreen() {
           <RotateCcw size={12} />{" "}
           {confirmReset ? "Clique de novo para apagar os personalizados" : "Restaurar padrões"}
         </GhostButton>
-      </div>
+      </KeyHints>
     </div>
   );
 }

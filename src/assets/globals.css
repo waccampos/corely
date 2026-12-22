@@ -154,6 +154,11 @@
   input {
     outline: none;
   }
+  /* The button that Enter presses, chosen with ← and →. */
+  [data-marked="true"] {
+    outline: 2px solid var(--accent-color);
+    outline-offset: -1px;
+  }
   input::placeholder {
     opacity: 0.4;
   }

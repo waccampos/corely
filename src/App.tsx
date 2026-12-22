@@ -63,10 +63,11 @@ function AppShell() {
   useEffect(() => {
     if (screen === "launcher") return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setScreen("launcher");
+      if (e.key === "Escape" && !e.defaultPrevented) setScreen("launcher");
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
+    // On the window: the screen itself goes back one level first.
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
   }, [screen, setScreen]);
 
   useEffect(() => {

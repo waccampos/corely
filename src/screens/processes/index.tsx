@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useExpiringState } from "@/hooks/useExpiringState";
 import { isKeyboardClick, useConfirm } from "@/hooks/useConfirm";
+import { KeyHints } from "@/components/KeyHints";
+import { useListNavigation } from "@/hooks/useListNavigation";
+import { rowClass } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
 import { findProcesses, killProcess, topProcesses } from "@/lib/api";
 import type { ProcessInfo } from "@/types/backend";
 import { GhostButton, SearchField } from "@/components/ui/field";
@@ -46,13 +50,24 @@ export function ProcessesScreen() {
   // Session-critical processes need a second click within a few seconds.
   const [confirm, setConfirm] = useExpiringState<number>(4000);
 
-  const { pending, confirm: confirmKey } = useConfirm();
+  const nav = useListNavigation({
+    items: list,
+    getId: (p) => String(p.pid),
+    actions: () => ["term", "force"],
+    query: filter,
+    setQuery: setFilter,
+    onEnter: (p, action) => killWithEnter(p, action === "force"),
+  });
+  const { pending, confirm: confirmKey } = useConfirm(`${nav.selectedId} ${nav.action}`);
 
-  /** Any keyboard kill needs a second Enter; a click only on critical ones. */
-  const press = (e: React.MouseEvent, p: ProcessInfo, force: boolean) => {
-    if (!isKeyboardClick(e)) void kill(p, force);
-    else if (confirmKey(`${force} ${p.pid}`)) void signal(p, force);
+  /** From the keyboard, killing always needs a second Enter. */
+  const killWithEnter = (p: ProcessInfo, force: boolean) => {
+    if (confirmKey(`${force} ${p.pid}`)) void signal(p, force);
   };
+
+  /** A click only needs a second one on critical processes. */
+  const press = (e: React.MouseEvent, p: ProcessInfo, force: boolean) =>
+    isKeyboardClick(e) ? killWithEnter(p, force) : void kill(p, force);
 
   const kill = async (p: ProcessInfo, force: boolean) => {
     if (p.critical && confirm !== p.pid) {
@@ -79,7 +94,7 @@ export function ProcessesScreen() {
       <div className="flex items-center gap-2 p-3 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
         <SearchField
           wrapperClassName="flex-1"
-          autoFocus
+          {...nav.homeProps}
           aria-label="Filtrar processos"
           placeholder="Nome, PID ou porta…"
           value={filter}
@@ -109,7 +124,8 @@ export function ProcessesScreen() {
         {list.map((p) => (
           <div
             key={p.pid}
-            className="flex items-center gap-3 px-4 py-2 hover:bg-zinc-200/40 dark:hover:bg-zinc-800/40"
+            {...nav.rowProps(p)}
+            className={cn("flex items-center gap-3 px-4 py-2", rowClass(String(p.pid) === nav.selectedId))}
           >
             <div className="flex-1 min-w-0">
               <div className="flex items-baseline gap-2">
@@ -132,10 +148,15 @@ export function ProcessesScreen() {
             <span className="text-xs font-mono text-zinc-500 w-16 text-right">
               {formatMemory(p.memoryKb)}
             </span>
-            <GhostButton aria-label={`Encerrar ${p.name} ${p.pid}`} onClick={(e) => press(e, p, false)}>
+            <GhostButton
+              {...nav.actionProps(p, "term")}
+              aria-label={`Encerrar ${p.name} ${p.pid}`}
+              onClick={(e) => press(e, p, false)}
+            >
               Encerrar
             </GhostButton>
             <GhostButton
+              {...nav.actionProps(p, "force")}
               aria-label={`Forçar ${p.name} ${p.pid}`}
               onClick={(e) => press(e, p, true)}
               className="hover:text-red-500"
@@ -146,10 +167,19 @@ export function ProcessesScreen() {
         ))}
       </div>
 
-      <div className="h-9 border-t border-zinc-200 dark:border-zinc-800 flex items-center px-4 shrink-0 text-[10px] text-zinc-600">
-        Dica: no launcher, digite <code className="font-mono mx-1">kill node</code> ou{" "}
-        <code className="font-mono mx-1">porta 3000</code>. "Encerrar" envia SIGTERM; "Forçar" envia SIGKILL.
-      </div>
+      <KeyHints
+        keys={[
+          ["↑↓", "navegar"],
+          ["→", "ações"],
+          ["↵", pending ? "confirmar" : nav.action === "force" ? "forçar" : "encerrar"],
+          ["Esc", "voltar"],
+        ]}
+      >
+        <span className="truncate">
+          "Encerrar" envia SIGTERM; "Forçar", SIGKILL. No launcher:{" "}
+          <code className="font-mono">kill node</code>, <code className="font-mono">porta 3000</code>.
+        </span>
+      </KeyHints>
     </div>
   );
 }

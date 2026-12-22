@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 
 import { useCopy } from "@/hooks/useCopy";
 import { Copy, Check, X, AlertTriangle } from "@/icons";
@@ -8,12 +8,19 @@ import { isErr, isOk } from "@/lib/result";
 import { parseJSON } from "./lib.jsonformatter";
 import { IdentType } from "./types.jsonformatter";
 
-export function JsonFormatterScreen() {
-  const [input, setInput] = useState("");
-  const [output, setOutput] = useState("");
-  const [error, setError] = useState<string | null>(null);
+/** Survives leaving the screen (and Corely losing focus). */
+const draft = { input: "", output: "", error: null as string | null, indent: IdentType.Space };
 
-  const [indent, setIndent] = useState(IdentType.Space);
+export function JsonFormatterScreen() {
+  const [input, setInputState] = useState(draft.input);
+  const [output, setOutputState] = useState(draft.output);
+  const [error, setErrorState] = useState<string | null>(draft.error);
+  const [indent, setIndentState] = useState(draft.indent);
+  const setInput = (v: string) => { draft.input = v; setInputState(v); };
+  const setOutput = (v: string) => { draft.output = v; setOutputState(v); };
+  const setError = (v: string | null) => { draft.error = v; setErrorState(v); };
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { inputRef.current?.focus(); }, []);
 
   const { copied, copyText } = useCopy();
 
@@ -50,6 +57,15 @@ export function JsonFormatterScreen() {
 
   }, [input]);
 
+  // Choosing an indent reformats right away when there is output.
+  const changeIndent = (next: IdentType) => {
+    draft.indent = next;
+    setIndentState(next);
+    if (!input.trim() || !output) return;
+    const result = parseJSON(input);
+    if (isOk(result)) setOutput(JSON.stringify(result.data, null, next));
+  };
+
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const text = e.clipboardData.getData("text");
     setTimeout(() => {
@@ -84,6 +100,8 @@ export function JsonFormatterScreen() {
           )}
         </div>
         <textarea
+          ref={inputRef}
+          aria-label="Entrada JSON"
           value={input}
           onChange={e => setInput(e.target.value)}
           onPaste={handlePaste}
@@ -101,7 +119,8 @@ export function JsonFormatterScreen() {
             {[IdentType.Space, IdentType.Tab].map(identType => (
               <button
                 key={identType}
-                onClick={() => setIndent(identType)}
+                title={`Recuo de ${identType === IdentType.Space ? "1 espaço" : "2 espaços"}`}
+                onClick={() => changeIndent(identType)}
                 className={cn(
                   "px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-colors",
                   indent === identType
@@ -109,7 +128,7 @@ export function JsonFormatterScreen() {
                     : "text-zinc-500 hover:text-zinc-300"
                 )}
               >
-                {identType}
+                {identType === IdentType.Space ? "1 espaço" : "2 espaços"}
               </button>
             ))}
           </div>

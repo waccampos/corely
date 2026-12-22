@@ -1,5 +1,6 @@
 pub mod calculator;
 pub mod clipboard;
+pub mod colorpick;
 pub mod commands;
 pub mod orchestrator;
 pub mod processes;

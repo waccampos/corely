@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useCopy } from "@/hooks/useCopy";
 import { Kbd } from "@/components/ui/kbd";
 import { GhostButton, PrimaryButton, SectionLabel, TextArea, TextField } from "@/components/ui/field";
@@ -16,10 +16,26 @@ import {
 type Draft = Omit<Snippet, "id">;
 const EMPTY: Draft = { keyword: "", name: "", content: "" };
 
+/**
+ * Unsaved edits, kept when the screen is left (Esc, another extension) so
+ * they are still there when the user comes back.
+ */
+let pendingDraft: { selectedId: string | null; draft: Draft } | null = null;
+
+/** Forgets the unsaved draft (tests start from a clean slate). */
+export function discardSnippetDraft() {
+  pendingDraft = null;
+}
+
 export function SnippetsScreen() {
   const [snippets, setSnippets] = useSnippets();
-  const [selectedId, setSelectedId] = useState<string | null>(snippets[0]?.id ?? null);
+  const restored =
+    pendingDraft && (pendingDraft.selectedId === null || snippets.some((s) => s.id === pendingDraft!.selectedId))
+      ? pendingDraft
+      : null;
+  const [selectedId, setSelectedId] = useState<string | null>(restored ? restored.selectedId : snippets[0]?.id ?? null);
   const [draft, setDraft] = useState<Draft>(() => {
+    if (restored) return restored.draft;
     const first = snippets[0];
     return first ? { keyword: first.keyword, name: first.name, content: first.content } : EMPTY;
   });
@@ -40,6 +56,10 @@ export function SnippetsScreen() {
   const dirty = current
     ? draft.name !== current.name || draft.keyword !== current.keyword || draft.content !== current.content
     : draft.name !== "" || draft.keyword !== "" || draft.content !== "";
+
+  useEffect(() => {
+    pendingDraft = dirty ? { selectedId, draft } : null;
+  }, [dirty, selectedId, draft]);
 
   /** Switching away saves pending edits; invalid edits block the switch. */
   const select = (s: Snippet | null) => {

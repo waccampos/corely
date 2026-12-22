@@ -1,4 +1,6 @@
 import { useState, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { suspendAutoHide } from "@/lib/autoHide";
 
 import { useCopy } from "@/hooks/useCopy";
 import { Copy, Check } from "@/icons";
@@ -7,14 +9,32 @@ import { cn } from "@/common/utils";
 import { hexToRgb, rgbToHsl } from "./lib.colorpicker";
 import { RECENT_KEY } from "./types.colorpicker";
 
+const CURRENT_KEY = "corely-color-current";
+
 function loadRecent(): string[] {
-  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); } catch { return []; }
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((c): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) : [];
+  } catch { return []; }
+}
+
+function loadCurrent(): string {
+  const c = localStorage.getItem(CURRENT_KEY);
+  return c && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : "#00e676";
 }
 
 export function ColorPickerScreen() {
-  const [color, setColor] = useState("#00e676");
-  const [hexInput, setHexInput] = useState("#00E676");
+  const [color, setColorState] = useState(loadCurrent);
+  const [hexInput, setHexInput] = useState(() => loadCurrent().toUpperCase());
   const [recent, setRecent] = useState<string[]>(loadRecent);
+  const [pickError, setPickError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+
+  // Remembered across screens and restarts.
+  const setColor = (c: string) => {
+    setColorState(c);
+    localStorage.setItem(CURRENT_KEY, c);
+  };
 
   const { copyText, copiedText } = useCopy();
 
@@ -43,6 +63,19 @@ export function ColorPickerScreen() {
     commitColor(c);
   };
 
+  const pickFromScreen = async () => {
+    setPickError(null);
+    setPicking(true);
+    try {
+      const c = await invoke<string | null>("pick_screen_color");
+      if (c) applyColor(c);
+    } catch (e) {
+      setPickError(String(e));
+    } finally {
+      setPicking(false);
+    }
+  };
+
   return (
     <div className="flex flex-1 overflow-hidden">
       {/* Left panel */}
@@ -53,7 +86,11 @@ export function ColorPickerScreen() {
         >
           <input
             type="color"
+            aria-label="Escolher cor"
             value={color}
+            // The chooser dialog takes focus: don't let "Fechar ao perder
+            // foco" hide Corely while it's open.
+            onClick={suspendAutoHide}
             onChange={e => { setColor(e.target.value); setHexInput(e.target.value.toUpperCase()); }}
             onBlur={e => commitColor(e.target.value)}
             className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
@@ -63,8 +100,18 @@ export function ColorPickerScreen() {
           </div>
         </label>
 
+        <button
+          onClick={pickFromScreen}
+          disabled={picking}
+          className="h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60 transition-colors"
+        >
+          {picking ? "Clique em qualquer ponto da tela…" : "🎯 Capturar da tela"}
+        </button>
+        {pickError && <div role="alert" className="text-[11px] text-red-500 -mt-3">{pickError}</div>}
+
         <input
           type="text"
+          aria-label="Código hexadecimal"
           value={hexInput}
           onChange={e => {
             const v = e.target.value;

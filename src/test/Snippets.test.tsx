@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { AppProvider } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
-import { SnippetsScreen } from "@/screens/snippets";
+import { SnippetsScreen, discardSnippetDraft } from "@/screens/snippets";
 import {
   DEFAULT_SNIPPETS,
   expandSnippet,
@@ -17,6 +17,7 @@ const mockInvoke = invoke as ReturnType<typeof vi.fn>;
 const ctx = { now: new Date(2026, 11, 21, 9, 5), clipboard: "colado", uuid: () => "UUID" };
 
 beforeEach(() => {
+  discardSnippetDraft();
   localStorage.clear();
   mockInvoke.mockReset();
   mockInvoke.mockImplementation((cmd: string) => {

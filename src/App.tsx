@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { autoHideSuspended } from "@/lib/autoHide";
 import { AppProvider, useApp, Screen } from "@/context/AppContext";
 import { Titlebar } from "@/components/Titlebar";
 import { LauncherScreen } from "@/screens/launcher";
@@ -33,11 +34,8 @@ const SCREENS: Record<Screen, React.FC> = {
 function AppShell() {
   const { theme, transparency, transparencyAmount, closeOnBlur, screen, setScreen } = useApp();
 
-  useEffect(() => {
-    const onFocus = () => setScreen("launcher");
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [setScreen]);
+  // The window keeps its screen when it regains focus: going back to the
+  // launcher every time threw away unsaved work (snippet edits, JSON input).
 
   useEffect(() => {
     if (screen === "launcher") return;
@@ -50,7 +48,9 @@ function AppShell() {
 
   useEffect(() => {
     if (!closeOnBlur) return;
-    const handler = () => invoke("hide_window");
+    const handler = () => {
+      if (!autoHideSuspended()) invoke("hide_window");
+    };
     window.addEventListener("blur", handler);
     return () => window.removeEventListener("blur", handler);
   }, [closeOnBlur]);

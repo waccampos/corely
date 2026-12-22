@@ -31,6 +31,7 @@ pub fn run() {
             core::clipboard::clear_clipboard_history,
             core::clipboard::write_clipboard,
             core::clipboard::read_clipboard,
+            core::colorpick::pick_screen_color,
         ])
         .setup(|app| {
             core::tray::init(app)?;

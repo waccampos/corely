@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppProvider } from "@/context/AppContext";
 import { SettingsScreen } from "@/screens/settings";
+import { EXTENSIONS_DATA } from "@/data";
 import { invoke } from "@tauri-apps/api/core";
 
 const mockInvoke = invoke as ReturnType<typeof vi.fn>;
@@ -25,7 +26,8 @@ describe("SettingsScreen — seção Extensões", () => {
   it("exibe todas as extensões com toggles ao navegar para a seção", async () => {
     render(<AppProvider><SettingsScreen /></AppProvider>);
     await userEvent.click(screen.getByText("Extensões"));
-    expect(screen.getByText("Clipboard History")).toBeTruthy();
-    expect(screen.getByText("Docker Manager")).toBeTruthy();
+    for (const ext of EXTENSIONS_DATA) {
+      expect(screen.getByText(ext.name)).toBeTruthy();
+    }
   });
 });

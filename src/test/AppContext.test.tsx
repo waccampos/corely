@@ -71,7 +71,7 @@ describe("AppContext — updater", () => {
   });
 
   it("updateAvailable is true when check returns an update", async () => {
-    const fakeUpdate = { downloadAndInstall: vi.fn() } as any;
+    const fakeUpdate = { available: true, downloadAndInstall: vi.fn() } as any;
     vi.mocked(check).mockResolvedValue(fakeUpdate);
     render(<AppProvider><UpdateConsumer /></AppProvider>);
     await act(async () => {});
@@ -80,7 +80,7 @@ describe("AppContext — updater", () => {
 
   it("installUpdate calls downloadAndInstall on the pending update", async () => {
     const downloadAndInstall = vi.fn().mockResolvedValue(undefined);
-    const fakeUpdate = { downloadAndInstall } as any;
+    const fakeUpdate = { available: true, downloadAndInstall } as any;
     vi.mocked(check).mockResolvedValue(fakeUpdate);
     render(<AppProvider><UpdateConsumer /></AppProvider>);
     await act(async () => {});

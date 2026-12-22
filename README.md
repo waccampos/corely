@@ -96,17 +96,19 @@ corely/
 │   ├── data/                   # Extensões e presets de cores
 │   └── test/                   # Testes (Vitest)
 │
-└── src-tauri/src/core/         # Backend Rust
-    ├── launcher/               # Apps, comandos do sistema, busca de arquivos e ícones
-    ├── calculator/             # Matemática, moedas, datas, fusos e cores
-    ├── wm/                     # Organização de janelas (X11)
-    ├── clipboard.rs            # Histórico, segredos e colagem
-    ├── processes.rs            # Busca e encerramento de processos
-    ├── scripts.rs              # Scripts do usuário
-    ├── shortcuts.rs            # Atalhos globais (registro/persistência)
-    ├── colorpick.rs            # Captura de cor da tela
-    ├── window.rs, tray.rs      # Janela do launcher e bandeja
-    └── x11.rs, text.rs         # Utilitários compartilhados
+└── src-tauri/src/              # Backend Rust
+    ├── lib.rs                  # Monta o app e registra os comandos
+    ├── features/               # Um módulo por funcionalidade
+    │   ├── launcher/           # Apps, comandos do sistema, busca de arquivos e ícones
+    │   ├── answers/            # Respostas na busca: contas, moedas, datas, fusos e cores
+    │   ├── clipboard/          # Histórico, segredos e colagem
+    │   ├── scripts/            # Scripts do usuário
+    │   ├── processes/          # Busca e encerramento de processos
+    │   ├── shortcuts/          # Atalhos globais (registro/persistência)
+    │   ├── window_manager/     # Organização de janelas (X11)
+    │   └── color_picker.rs     # Captura de cor da tela
+    ├── platform/               # Janela do Corely, bandeja, X11 e monitores
+    └── shared/                 # Utilitários comuns
 ```
 
 ---

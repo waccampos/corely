@@ -61,13 +61,28 @@ Regras:
 3. Registre em `EXTENSIONS_DATA` (`data/index.ts`) com um `id` novo. Nunca reutilize um `id`: a preferência do usuário é salva por ele.
 4. Inclua o hook em `extensions/useExtensionActions.ts`.
 
-## Backend (`src-tauri/src/core/`)
+## Backend (`src-tauri/src/`)
 
-- Um módulo por assunto. Comandos Tauri são finos: validam, chamam a lógica e convertem o erro.
+| Onde        | O quê                                                               |
+| ----------- | ------------------------------------------------------------------- |
+| `lib.rs`    | Só monta o app e registra os comandos                               |
+| `features/` | Um módulo por funcionalidade: `launcher`, `answers`, `clipboard`…   |
+| `platform/` | Integração com o sistema: janela do Corely, bandeja, X11, monitores |
+| `shared/`   | Funções puras usadas por mais de um módulo                          |
+
+Dentro de uma funcionalidade:
+
+- `commands.rs`: só os comandos Tauri, finos. A lógica fica nos outros arquivos, testável sem abrir o app.
+- `mod.rs`: declara os arquivos e expõe só o que é usado de fora. O resto é privado (`mod`, não `pub mod`).
+- Arquivo pequeno não vira pasta (ex.: `color_picker.rs`).
+
+Regras:
+
+- `features` usa `platform` e `shared`, **nunca o contrário**. Uma funcionalidade não importa outra: o que for comum desce para `platform` ou `shared`.
 - Todo comando novo entra em `lib.rs` **e** em `src/lib/api.ts`.
 - Comando que lê disco, espera ou usa X11 é `async` com `spawn_blocking`. Comando síncrono roda na thread principal e trava a janela.
 - Erros vão para o usuário: `Result<_, String>`, com mensagem em português.
 - `unwrap()` só em testes, em `Mutex` e onde a falha é impossível por construção. No resto, trate o erro.
-- Acesso ao X11 usa `core/x11.rs`. Termine com `sync`, ou o servidor pode descartar os pedidos.
+- Acesso ao X11 usa `platform/x11.rs`. Termine com `sync`, ou o servidor pode descartar os pedidos.
 - `unsafe` exige um comentário `SAFETY:`.
 - Testes ficam no próprio arquivo, em `mod tests`. Os que mexem no desktop real são `#[ignore]`.

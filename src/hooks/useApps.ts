@@ -61,7 +61,20 @@ export interface CalculatorEntry extends CalcResult {
   name: string;
 }
 
+/** Generic launcher row contributed by an extension (quicklinks, snippets…). */
+export interface ActionEntry {
+  type: "action";
+  id: string;
+  name: string;
+  subtitle?: string;
+  /** Emoji shown in the icon box. */
+  icon: string;
+  /** Performs the action; the action decides whether to hide the window. */
+  run: () => void | Promise<void>;
+}
+
 export type LauncherItem =
+  | ActionEntry
   | AppEntry
   | SystemEntry
   | FileEntry

@@ -8,6 +8,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Search, X, ChevronRight } from "@/icons";
 import { cn } from "@/common/utils";
 import { ClipItem } from "../clipboard/types.clipboard";
+import { useExtensionActions } from "@/extensions/useExtensionActions";
 
 const SYSTEM_ICONS: Record<string, string> = {
   "system.shutdown": "🔴",
@@ -147,6 +148,8 @@ export function LauncherScreen() {
     [clipHistory, q]
   );
 
+  const extActions = useExtensionActions(query);
+
   const groups = useMemo(() => {
     const buckets: Record<string, LauncherItem[]> = {};
     appFiltered.forEach((a) => {
@@ -161,20 +164,26 @@ export function LauncherScreen() {
     // Ordem de exibição: Aplicativos → Extensões → Sistema/Pastas/Arquivos → Clipboard
     const g: Record<string, LauncherItem[]> = {};
     if (calc) g[CALC_GROUP[calc.kind]] = [calc];
+    for (const grp of extActions.top) g[grp.title] = grp.items.slice(0, maxResults);
     if (buckets["Aplicativos"]) g["Aplicativos"] = buckets["Aplicativos"].slice(0, maxResults);
     if (activeExtEntries.length > 0) g["Extensões"] = activeExtEntries.slice(0, maxResults);
     for (const cat of ["Sistema", "Pastas", "Arquivos"] as const) {
       if (buckets[cat]) g[cat] = buckets[cat].slice(0, maxResults);
     }
     if (clipEntries.length > 0) g["Clipboard"] = clipEntries.slice(0, maxResults);
+    for (const grp of extActions.bottom) g[grp.title] = grp.items.slice(0, maxResults);
     return g;
-  }, [calc, appFiltered, activeExtEntries, clipEntries, maxResults]);
+  }, [calc, extActions, appFiltered, activeExtEntries, clipEntries, maxResults]);
 
   const allFiltered = useMemo(() => Object.values(groups).flat(), [groups]);
 
   useEffect(() => setSelected(0), [query]);
 
   const openApp = (item: LauncherItem) => {
+    if (item.type === "action") {
+      Promise.resolve(item.run()).catch((e) => console.error("[launcher] action failed:", e));
+      return;
+    }
     if (item.type === "extension") {
       if (item.screen) setScreen(item.screen as Parameters<typeof setScreen>[0]);
       return;
@@ -251,6 +260,8 @@ export function LauncherScreen() {
                 const subtitle =
                   item.type === "extension"
                     ? item.desc
+                    : item.type === "action"
+                    ? item.subtitle ?? null
                     : "description" in item
                     ? item.description
                     : null;
@@ -314,7 +325,14 @@ export function LauncherScreen() {
                         : "border-l-transparent"
                     )}
                   >
-                    {item.type === "extension" ? (
+                    {item.type === "action" ? (
+                      <div
+                        className="shrink-0 flex items-center justify-center rounded-lg bg-zinc-200 dark:bg-zinc-800 text-base"
+                        style={{ width: iconSize, height: iconSize }}
+                      >
+                        {item.icon}
+                      </div>
+                    ) : item.type === "extension" ? (
                       <div
                         className="shrink-0 flex items-center justify-center rounded-lg text-lg"
                         style={{ width: iconSize, height: iconSize, background: item.color + "20" }}

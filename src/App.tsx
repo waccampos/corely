@@ -8,6 +8,7 @@ import { ColorPickerScreen } from "@/screens/colorpicker";
 import { PasswordScreen } from "@/screens/password";
 import { JsonFormatterScreen } from "@/screens/jsonformatter";
 import { SettingsScreen } from "@/screens/settings";
+import { QuicklinksScreen } from "@/screens/quicklinks";
 
 const SCREENS: Record<Screen, React.FC> = {
   launcher:      LauncherScreen,
@@ -15,6 +16,7 @@ const SCREENS: Record<Screen, React.FC> = {
   colorpicker:   ColorPickerScreen,
   password:      PasswordScreen,
   jsonformatter: JsonFormatterScreen,
+  quicklinks:    QuicklinksScreen,
   settings:      SettingsScreen,
 };
 

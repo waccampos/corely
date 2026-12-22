@@ -85,7 +85,7 @@ describe("LauncherScreen — calculadora inline", () => {
   it("não mostra a calculadora para buscas comuns", async () => {
     render(<AppProvider><LauncherScreen /></AppProvider>);
     await typeQuery("firefox");
-    await screen.findByText(/Sem resultados|Extensões/);
+    await screen.findByText("Buscar na web");
     expect(screen.queryByText("Calculadora")).toBeNull();
   });
 

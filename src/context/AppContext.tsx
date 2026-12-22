@@ -2,7 +2,14 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { EXTENSIONS_DATA, Extension } from "@/data";
 import { check } from "@tauri-apps/plugin-updater";
 
-export type Screen = "launcher" | "clipboard" | "colorpicker" | "password" | "jsonformatter" | "settings";
+export type Screen =
+  | "launcher"
+  | "clipboard"
+  | "colorpicker"
+  | "password"
+  | "jsonformatter"
+  | "quicklinks"
+  | "settings";
 export type Theme = "dark" | "light";
 
 interface AppContextValue {

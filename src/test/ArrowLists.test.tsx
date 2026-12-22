@@ -223,6 +223,14 @@ describe("#54, #55 e #56 Quicklinks pelas setas", () => {
     expect(screen.getByText("Novo quicklink")).toBeTruthy();
   });
 
+  it("Esc no formulário de um link novo volta à lista sem apagar o texto", async () => {
+    const user = open();
+    await user.click(screen.getByLabelText("Nome"));
+    await user.keyboard("Meu site{Escape}");
+    expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("Meu site");
+    expect(document.activeElement!.tagName).toBe("DIV");
+  });
+
   it("remover marca o seguinte, e Desfazer traz de volta", async () => {
     const user = open();
     const [first, second] = names();

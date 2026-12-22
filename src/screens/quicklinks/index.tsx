@@ -1,6 +1,7 @@
 import { normalizeKeyword } from "@/lib/text";
 import { useRef, useState } from "react";
 import { KeyHints } from "@/components/KeyHints";
+import { useFocusNavigation } from "@/hooks/useFocusNavigation";
 import { useListNavigation } from "@/hooks/useListNavigation";
 import { rowClass } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
@@ -61,9 +62,11 @@ export function QuicklinksScreen() {
   };
 
   const closeForm = () => {
-    cancelEdit();
+    if (editingId) cancelEdit();
     nav.focusHome();
   };
+
+  const { panelProps } = useFocusNavigation({ onEscape: closeForm });
 
   const cancelEdit = () => {
     setEditingId(null);
@@ -110,16 +113,11 @@ export function QuicklinksScreen() {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <form
+        {...panelProps}
         className="p-4 border-b border-zinc-200 dark:border-zinc-800 shrink-0"
         onSubmit={(e) => {
           e.preventDefault();
           save();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && editingId) {
-            e.preventDefault();
-            closeForm();
-          }
         }}
       >
         <SectionLabel>{editingId ? "Editar quicklink" : "Novo quicklink"}</SectionLabel>

@@ -8,11 +8,13 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_store::Builder::new().build())
+        .manage(core::calculator::currency::CurrencyState::default())
         .invoke_handler(tauri::generate_handler![
             core::orchestrator::get_items,
             core::orchestrator::launch_app,
             core::orchestrator::search_files,
             core::commands::hide_window,
+            core::calculator::calculate,
             core::shortcuts::get_shortcuts,
             core::shortcuts::save_shortcut,
             core::shortcuts::reset_shortcuts,
@@ -26,6 +28,7 @@ pub fn run() {
             core::window::init(app)?;
             core::shortcuts::init(app)?;
             core::clipboard::start_monitor(app.handle().clone());
+            start_currency_refresh(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 window.on_window_event(|event| {
                     if let tauri::WindowEvent::Focused(focused) = event {
@@ -37,4 +40,21 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// Loads cached exchange rates from disk, then refreshes them right away and
+/// every hour so currency answers stay current even before anyone asks.
+fn start_currency_refresh(app: &tauri::AppHandle) {
+    use core::calculator::currency::{CurrencyState, BACKGROUND_REFRESH};
+    if let Ok(dir) = app.path().app_data_dir() {
+        app.state::<CurrencyState>().init(dir.join("exchange-rates.json"));
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = handle.state::<CurrencyState>();
+        loop {
+            state.ensure_fresh().await;
+            tokio::time::sleep(BACKGROUND_REFRESH).await;
+        }
+    });
 }

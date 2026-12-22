@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useApp } from "@/context/AppContext";
-import { useApps, LauncherItem, ExtensionEntry, ClipboardEntry } from "@/hooks/useApps";
+import { useApps, LauncherItem, ExtensionEntry, ClipboardEntry, CalculatorEntry, CalcResult, CalcKind } from "@/hooks/useApps";
 import { useLauncherKeys } from "@/hooks/useLauncherKeys";
 import { AppIcon } from "@/components/AppIcon";
 import { Kbd } from "@/components/ui/kbd";
@@ -26,6 +26,14 @@ const SYSTEM_ICONS: Record<string, string> = {
   "system.volume.100": "🔊",
 };
 
+const CALC_GROUP: Record<CalcKind, string> = {
+  math: "Calculadora",
+  currency: "Câmbio",
+  date: "Data",
+  time: "Fuso horário",
+  color: "Cor",
+};
+
 export function LauncherScreen() {
   const { compact, showIcons, exts, setScreen, fileSearch, maxResults } = useApp();
   const { apps, loading } = useApps();
@@ -33,6 +41,7 @@ export function LauncherScreen() {
   const [selected, setSelected] = useState(0);
   const [fileResults, setFileResults] = useState<LauncherItem[]>([]);
   const [clipHistory, setClipHistory] = useState<ClipItem[]>([]);
+  const [calc, setCalc] = useState<CalculatorEntry | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedRef = useRef<HTMLDivElement>(null);
 
@@ -84,6 +93,19 @@ export function LauncherScreen() {
     }, 300);
     return () => clearTimeout(timer);
   }, [query, fileSearch]);
+
+  useEffect(() => {
+    const raw = query.trim();
+    if (!raw) { setCalc(null); return; }
+    let stale = false;
+    invoke<CalcResult | null>("calculate", { query: raw })
+      .then((r) => {
+        if (stale) return;
+        setCalc(r ? { type: "calculator", id: "calculator", name: r.value, ...r } : null);
+      })
+      .catch(() => { if (!stale) setCalc(null); });
+    return () => { stale = true; };
+  }, [query]);
 
   const q = query.trim().toLowerCase();
 
@@ -138,6 +160,7 @@ export function LauncherScreen() {
 
     // Ordem de exibição: Aplicativos → Extensões → Sistema/Pastas/Arquivos → Clipboard
     const g: Record<string, LauncherItem[]> = {};
+    if (calc) g[CALC_GROUP[calc.kind]] = [calc];
     if (buckets["Aplicativos"]) g["Aplicativos"] = buckets["Aplicativos"].slice(0, maxResults);
     if (activeExtEntries.length > 0) g["Extensões"] = activeExtEntries.slice(0, maxResults);
     for (const cat of ["Sistema", "Pastas", "Arquivos"] as const) {
@@ -145,7 +168,7 @@ export function LauncherScreen() {
     }
     if (clipEntries.length > 0) g["Clipboard"] = clipEntries.slice(0, maxResults);
     return g;
-  }, [appFiltered, activeExtEntries, clipEntries, maxResults]);
+  }, [calc, appFiltered, activeExtEntries, clipEntries, maxResults]);
 
   const allFiltered = useMemo(() => Object.values(groups).flat(), [groups]);
 
@@ -154,6 +177,11 @@ export function LauncherScreen() {
   const openApp = (item: LauncherItem) => {
     if (item.type === "extension") {
       if (item.screen) setScreen(item.screen as Parameters<typeof setScreen>[0]);
+      return;
+    }
+    if (item.type === "calculator") {
+      invoke("write_clipboard", { text: item.value });
+      invoke("hide_window");
       return;
     }
     if (item.type === "clipboard") {
@@ -226,6 +254,51 @@ export function LauncherScreen() {
                     : "description" in item
                     ? item.description
                     : null;
+
+                if (item.type === "calculator") {
+                  return (
+                    <div
+                      key={item.id}
+                      ref={sel ? selectedRef : null}
+                      onMouseEnter={() => setSelected(idx)}
+                      onClick={() => openApp(item)}
+                      className={cn(
+                        "mx-3 my-1 flex items-center gap-4 rounded-lg px-4 py-3 cursor-default border transition-all duration-75",
+                        sel
+                          ? "bg-[var(--accent-dim)] border-[var(--accent-color)]"
+                          : "border-zinc-200 dark:border-zinc-800"
+                      )}
+                    >
+                      <div className="flex-1 min-w-0 text-right text-sm text-zinc-500 font-mono truncate">
+                        {item.expression}
+                      </div>
+                      <span className="text-zinc-500">=</span>
+                      <div className="flex-1 min-w-0 flex items-center gap-3">
+                        {item.color && (
+                          <div
+                            data-testid="calc-swatch"
+                            className="shrink-0 w-8 h-8 rounded-md border border-zinc-300 dark:border-zinc-700"
+                            style={{ background: item.color }}
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div
+                            className={cn(
+                              "text-xl font-semibold font-mono truncate",
+                              sel ? "text-[var(--accent-color)]" : "text-zinc-800 dark:text-zinc-100"
+                            )}
+                          >
+                            {item.value}
+                          </div>
+                          {item.detail && (
+                            <div className="text-[11px] text-zinc-500 truncate">{item.detail}</div>
+                          )}
+                        </div>
+                      </div>
+                      {sel && <span className="text-[10px] text-zinc-500 shrink-0">↵ copiar</span>}
+                    </div>
+                  );
+                }
 
                 return (
                   <div

@@ -28,7 +28,16 @@ serde_json = "1"
 base64 = "0.22"
 gio = "0.20"
 arboard = "3"
+fend-core = "1.5.9"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+tokio = { version = "1", features = ["time", "sync"] }
+chrono = "0.4"
+chrono-tz = { version = "0.10.4", features = ["case-insensitive"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = "0.13"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 

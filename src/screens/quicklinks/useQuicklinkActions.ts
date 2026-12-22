@@ -1,12 +1,14 @@
+import { hideWindow } from "@/lib/api";
 import { useMemo } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { ActionEntry } from "@/hooks/useApps";
+import type { ActionEntry } from "@/types/launcher";
 import { useStoredList } from "@/hooks/useStoredList";
-import { ActionGroup, hideWindow, splitKeyword } from "@/extensions/actions";
+import type { ActionGroup } from "@/extensions/actions";
+import { splitKeyword } from "@/extensions/actions";
+import type { Quicklink } from "./lib.quicklinks";
 import {
   DEFAULT_QUICKLINKS,
   QUICKLINKS_KEY,
-  Quicklink,
   buildUrl,
   fallbackLink,
   hasPlaceholder,
@@ -60,14 +62,16 @@ export function useQuicklinkActions(query: string): ActionGroup[] {
       groups.push({
         title: "Buscar na web",
         position: "bottom",
-        items: [{
-          type: "action",
-          id: `quicklink-fallback:${fallback.id}`,
-          icon: "🌐",
-          name: `Buscar "${raw}" no ${fallback.name}`,
-          subtitle: url,
-          run: () => openAndHide(url),
-        }],
+        items: [
+          {
+            type: "action",
+            id: `quicklink-fallback:${fallback.id}`,
+            icon: "🌐",
+            name: `Buscar "${raw}" no ${fallback.name}`,
+            subtitle: url,
+            run: () => openAndHide(url),
+          },
+        ],
       });
     }
     return groups;

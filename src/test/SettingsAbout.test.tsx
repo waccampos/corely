@@ -52,7 +52,9 @@ async function renderAbout(updateAvailable = false) {
     result = render(<SettingsScreen />);
   });
   // Navigate to Sobre
-  act(() => { screen.getByText("Sobre").click(); });
+  act(() => {
+    screen.getByText("Sobre").click();
+  });
   await act(async () => {});
   return result!;
 }

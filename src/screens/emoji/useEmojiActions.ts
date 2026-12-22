@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ActionEntry } from "@/hooks/useApps";
-import { ActionGroup, copyAndHide, splitKeyword } from "@/extensions/actions";
-import { Emoji, RECENT_KEY, loadEmojis, pushRecent, searchEmojis } from "./lib.emoji";
+import type { ActionEntry } from "@/types/launcher";
+import type { ActionGroup } from "@/extensions/actions";
+import { copyAndHide, splitKeyword } from "@/extensions/actions";
+import type { Emoji } from "./lib.emoji";
+import { RECENT_KEY, loadEmojis, pushRecent, searchEmojis } from "./lib.emoji";
 
 const LAUNCHER_LIMIT = 8;
 
@@ -17,7 +19,8 @@ export interface EmojiQuery {
  */
 export function parseEmojiQuery(query: string): EmojiQuery | null {
   const q = query.trimStart();
-  if (/^:[\p{L}\p{N}]/u.test(q) && !/^:[a-z]$/i.test(q.trimEnd()) ) return { term: q.slice(1).trim(), shorthand: true };
+  if (/^:[\p{L}\p{N}]/u.test(q) && !/^:[a-z]$/i.test(q.trimEnd()))
+    return { term: q.slice(1).trim(), shorthand: true };
   const [word, term, hadSpace] = splitKeyword(q);
   return hadSpace && word.toLowerCase() === "emoji" ? { term, shorthand: false } : null;
 }
@@ -49,9 +52,18 @@ export function useEmojiIndex(active: boolean) {
     let alive = true;
     setFailed(false); // retrying: loadEmojis() forgets a failed attempt
     loadEmojis()
-      .then((l) => { if (alive) { setList(l); setFailed(false); } })
-      .catch(() => { if (alive) setFailed(true); });
-    return () => { alive = false; };
+      .then((l) => {
+        if (alive) {
+          setList(l);
+          setFailed(false);
+        }
+      })
+      .catch(() => {
+        if (alive) setFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
   }, [active, list]);
   return { list, failed };
 }
@@ -72,7 +84,13 @@ export function useEmojiActions(query: string, enabled = true): ActionGroup[] {
 
   return useMemo(() => {
     if (term === null) return [];
-    const info = (id: string, icon: string, name: string): ActionEntry => ({ type: "action", id, icon, name, run: () => {} });
+    const info = (id: string, icon: string, name: string): ActionEntry => ({
+      type: "action",
+      id,
+      icon,
+      name,
+      run: () => {},
+    });
     let items: ActionEntry[];
     if (list) {
       const found = term

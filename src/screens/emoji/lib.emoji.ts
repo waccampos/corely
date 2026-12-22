@@ -1,3 +1,5 @@
+import { fold } from "@/lib/text";
+
 export interface Emoji {
   emoji: string;
   /** Portuguese name, e.g. "coração vermelho". */
@@ -27,10 +29,6 @@ const COMPONENT_GROUP = 2;
 export const RECENT_KEY = "corely-emoji-recent";
 export const MAX_RECENT = 24;
 
-export function fold(s: string): string {
-  return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
-}
-
 /** Joins the Portuguese and English datasets by hexcode. */
 export function buildIndex(pt: CompactEmoji[], en: CompactEmoji[]): Emoji[] {
   const english = new Map(en.map((e) => [e.hexcode, e]));
@@ -38,7 +36,9 @@ export function buildIndex(pt: CompactEmoji[], en: CompactEmoji[]): Emoji[] {
     .filter((e) => e.group !== undefined && e.group !== COMPONENT_GROUP && e.order !== undefined)
     .map((e) => {
       const eng = english.get(e.hexcode);
-      const terms = [e.label, ...(e.tags ?? []), eng?.label ?? "", ...(eng?.tags ?? [])].filter(Boolean).map(fold);
+      const terms = [e.label, ...(e.tags ?? []), eng?.label ?? "", ...(eng?.tags ?? [])]
+        .filter(Boolean)
+        .map(fold);
       return {
         emoji: e.unicode,
         label: e.label,
@@ -55,10 +55,7 @@ let cache: Promise<Emoji[]> | null = null;
 
 /** Loads the datasets on first use; they are split into their own chunk. */
 export function loadEmojis(): Promise<Emoji[]> {
-  cache ??= Promise.all([
-    import("emojibase-data/pt/compact.json"),
-    import("emojibase-data/en/compact.json"),
-  ])
+  cache ??= Promise.all([import("emojibase-data/pt/compact.json"), import("emojibase-data/en/compact.json")])
     .then(([pt, en]) => buildIndex(pt.default as CompactEmoji[], en.default as CompactEmoji[]))
     .catch((e) => {
       cache = null; // allow a retry
@@ -72,8 +69,36 @@ export function loadEmojis(): Promise<Emoji[]> {
  * "heart" gives ❤️ before 🥰.
  */
 const POPULAR = [
-  "❤️", "😂", "👍", "😍", "😊", "🙏", "😭", "🔥", "🥰", "😘", "😁", "👏", "🎉", "😅", "🤔", "😢",
-  "😎", "🙌", "💪", "✨", "👀", "💯", "✅", "🤣", "😉", "🥺", "🙂", "😡", "👋", "🇧🇷",
+  "❤️",
+  "😂",
+  "👍",
+  "😍",
+  "😊",
+  "🙏",
+  "😭",
+  "🔥",
+  "🥰",
+  "😘",
+  "😁",
+  "👏",
+  "🎉",
+  "😅",
+  "🤔",
+  "😢",
+  "😎",
+  "🙌",
+  "💪",
+  "✨",
+  "👀",
+  "💯",
+  "✅",
+  "🤣",
+  "😉",
+  "🥺",
+  "🙂",
+  "😡",
+  "👋",
+  "🇧🇷",
 ];
 const popularity = new Map(POPULAR.map((e, i) => [e, i]));
 
@@ -92,7 +117,8 @@ export function searchEmojis(list: Emoji[], query: string, limit: number): Emoji
     if (!words.every((w) => e.terms.some((t) => t.includes(w)))) return -1;
     // Name prefix and name-word prefix tie, so popularity decides: "heart"
     // finds "red heart" (❤️) before "heart with arrow" (💘).
-    if (e.names.some((n) => n.startsWith(full) || n.split(" ").some((part) => part.startsWith(full)))) return 1;
+    if (e.names.some((n) => n.startsWith(full) || n.split(" ").some((part) => part.startsWith(full))))
+      return 1;
     if (e.terms.includes(full)) return 2;
     if (e.terms.some((t) => t.startsWith(full))) return 3;
     return 4;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LauncherItem } from "@/hooks/useApps";
+import type { LauncherItem } from "@/types/launcher";
 
 interface AppIconProps {
   app: LauncherItem;
@@ -28,10 +28,7 @@ export function AppIcon({ app, size = 32 }: AppIconProps) {
           className="object-contain w-full h-full"
         />
       ) : (
-        <span
-          className="font-semibold text-zinc-600 dark:text-zinc-400 select-none"
-          style={{ fontSize }}
-        >
+        <span className="font-semibold text-zinc-600 dark:text-zinc-400 select-none" style={{ fontSize }}>
           {initial}
         </span>
       )}

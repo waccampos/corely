@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useApp } from "@/context/AppContext";
 import { useQuicklinkActions } from "@/screens/quicklinks/useQuicklinkActions";
 import { useSnippetActions } from "@/screens/snippets/useSnippetActions";
@@ -6,6 +6,9 @@ import { useProcessActions } from "@/screens/processes/useProcessActions";
 import { useEmojiActions } from "@/screens/emoji/useEmojiActions";
 import { useScriptActions } from "@/screens/scripts/useScriptActions";
 import { useWindowActions } from "@/screens/windows/useWindowActions";
+import { useTimerActions } from "@/screens/timers/useTimerActions";
+import { useQrActions } from "@/screens/qrcode/useQrActions";
+import { useDockerActions } from "@/screens/docker/useDockerActions";
 import type { ActionGroup } from "./actions";
 
 /**
@@ -22,7 +25,7 @@ export interface ExtensionActions {
 
 export function useExtensionActions(query: string): ExtensionActions {
   const { exts } = useApp();
-  const enabled = (screen: string) => exts.some((e) => e.screen === screen && e.enabled);
+  const enabled = useCallback((screen: string) => exts.some((e) => e.screen === screen && e.enabled), [exts]);
   const quicklinks = useQuicklinkActions(query);
   const snippets = useSnippetActions(query);
   // Scanning /proc is expensive: don't even search when the extension is off.
@@ -30,6 +33,9 @@ export function useExtensionActions(query: string): ExtensionActions {
   const emoji = useEmojiActions(query, enabled("emoji"));
   const scripts = useScriptActions(query, enabled("scripts"));
   const windows = useWindowActions(query, enabled("windows"));
+  const timers = useTimerActions(query, enabled("timers"));
+  const qrcode = useQrActions(query, enabled("qrcode"));
+  const docker = useDockerActions(query, enabled("docker"));
 
   return useMemo(() => {
     const providers: [string, ActionGroup[]][] = [
@@ -40,10 +46,14 @@ export function useExtensionActions(query: string): ExtensionActions {
       ["emoji", emoji],
       ["scripts", scripts],
       ["windows", windows],
+      ["timers", timers],
+      ["qrcode", qrcode],
+      ["docker", docker],
       ["quicklinks", quicklinks],
     ];
     const groups = providers.filter(([screen]) => enabled(screen)).flatMap(([, g]) => g);
-    const at = (pos: ActionGroup["position"]) => groups.filter((g) => g.position === pos && g.items.length > 0);
+    const at = (pos: ActionGroup["position"]) =>
+      groups.filter((g) => g.position === pos && g.items.length > 0);
     return { top: at("top"), auto: at("auto"), bottom: at("bottom") };
-  }, [exts, quicklinks, snippets, processes, emoji, scripts, windows]);
+  }, [enabled, quicklinks, snippets, processes, emoji, scripts, windows, timers, qrcode, docker]);
 }

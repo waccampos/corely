@@ -1,3 +1,6 @@
+import { hasStringFields } from "@/hooks/useStoredList";
+import { normalizeKeyword } from "@/lib/text";
+
 export interface Snippet {
   id: string;
   /** Typed in the launcher to find it: "sig". */
@@ -6,8 +9,6 @@ export interface Snippet {
   /** Text with optional placeholders like {data} or {clipboard}. */
   content: string;
 }
-
-import { hasStringFields } from "@/hooks/useStoredList";
 
 export const SNIPPETS_KEY = "corely-snippets";
 
@@ -44,7 +45,15 @@ export interface ExpandContext {
   uuid: () => string;
 }
 
-const WEEKDAYS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+const WEEKDAYS = [
+  "domingo",
+  "segunda-feira",
+  "terça-feira",
+  "quarta-feira",
+  "quinta-feira",
+  "sexta-feira",
+  "sábado",
+];
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export const usesClipboard = (content: string) => /\{clipboard\}/i.test(content);
@@ -74,10 +83,6 @@ export function expandSnippet(content: string, ctx: ExpandContext): string {
   });
 }
 
-export function normalizeKeyword(keyword: string): string {
-  return keyword.trim().toLowerCase().replace(/\s+/g, "");
-}
-
 export function sanitizeSnippet(raw: unknown): Snippet | null {
   if (!hasStringFields(raw, ["id", "keyword", "name", "content"])) return null;
   const keyword = normalizeKeyword(raw.keyword);
@@ -85,7 +90,11 @@ export function sanitizeSnippet(raw: unknown): Snippet | null {
   return { id: raw.id, keyword, name: raw.name, content: raw.content };
 }
 
-export function validateSnippet(draft: Omit<Snippet, "id">, existing: Snippet[], editingId?: string): string | null {
+export function validateSnippet(
+  draft: Omit<Snippet, "id">,
+  existing: Snippet[],
+  editingId?: string,
+): string | null {
   const keyword = normalizeKeyword(draft.keyword);
   if (!draft.name.trim()) return "Informe um nome.";
   if (!keyword) return "Informe uma palavra-chave.";
@@ -105,7 +114,14 @@ export function searchSnippets(snippets: Snippet[], query: string): Snippet[] {
     if (s.keyword.startsWith(q)) return 1;
     if (q.length >= 2 && s.name.toLowerCase().includes(q)) return 2;
     // Search the visible text, not placeholder names: "data" shouldn't match "{data}".
-    if (q.length >= 3 && s.content.replace(/\{[a-z]+\}/gi, " ").toLowerCase().includes(q)) return 3;
+    if (
+      q.length >= 3 &&
+      s.content
+        .replace(/\{[a-z]+\}/gi, " ")
+        .toLowerCase()
+        .includes(q)
+    )
+      return 3;
     return -1;
   };
   return snippets

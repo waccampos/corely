@@ -13,7 +13,7 @@ beforeEach(() => {
   mockInvoke.mockReset();
   mockInvoke.mockImplementation((cmd: string) => {
     if (cmd === "window_action") return Promise.resolve(null);
-    if (cmd === "calculate") return Promise.resolve(null);
+    if (cmd === "get_answer") return Promise.resolve(null);
     return Promise.resolve([]);
   });
 });
@@ -32,9 +32,15 @@ describe("matchWindowCommands", () => {
   });
 
   it("verbo/frase exata é 'auto'; prefixo é sugestão", () => {
-    expect(matchWindowCommands("maximizar")).toMatchObject({ position: "auto", commands: [{ action: "maximize" }] });
+    expect(matchWindowCommands("maximizar")).toMatchObject({
+      position: "auto",
+      commands: [{ action: "maximize" }],
+    });
     expect(matchWindowCommands("Metade Direita")).toMatchObject({ position: "auto" });
-    expect(matchWindowCommands("centra")).toMatchObject({ position: "bottom", commands: [{ action: "center" }] });
+    expect(matchWindowCommands("centra")).toMatchObject({
+      position: "bottom",
+      commands: [{ action: "center" }],
+    });
   });
 
   it("palavras soltas e buscas comuns não disparam", () => {
@@ -48,7 +54,11 @@ describe("matchWindowCommands", () => {
 describe("Janelas no launcher", () => {
   it("'janela esquerda' + Enter chama window_action", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "janela esquerda");
     expect(await screen.findByText("Janela: Metade esquerda")).toBeTruthy();
     await user.keyboard("{Enter}");
@@ -59,10 +69,14 @@ describe("Janelas no launcher", () => {
     mockInvoke.mockImplementation((cmd: string) =>
       cmd === "window_action"
         ? Promise.reject("O gerenciamento de janelas só funciona em sessões X11")
-        : Promise.resolve(cmd === "calculate" ? null : [])
+        : Promise.resolve(cmd === "get_answer" ? null : []),
     );
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "maximizar");
     await screen.findByText("Janela: Maximizar");
     await user.keyboard("{Enter}");
@@ -72,7 +86,11 @@ describe("Janelas no launcher", () => {
   it("extensão desativada não mostra ações", async () => {
     localStorage.setItem("corely-exts", JSON.stringify({ 15: false }));
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "janela esquerda");
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText("Janela: Metade esquerda")).toBeNull();
@@ -82,7 +100,11 @@ describe("Janelas no launcher", () => {
 describe("Tela de janelas", () => {
   it("botões aplicam a ação e mostram erro", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><WindowsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <WindowsScreen />
+      </AppProvider>,
+    );
     await user.click(screen.getByText("Centralizar"));
     expect(mockInvoke).toHaveBeenCalledWith("window_action", { action: "center" });
     mockInvoke.mockImplementation(() => Promise.reject("Nenhuma janela para organizar"));

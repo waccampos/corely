@@ -36,8 +36,13 @@ jobs:
             echo "New version v${{ steps.get-version.outputs.version }} detected, will publish."
           fi
 
-  publish:
+  verify:
     needs: check-version
+    if: needs.check-version.outputs.should-release == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: [check-version, verify]
     if: needs.check-version.outputs.should-release == 'true'
     permissions:
       contents: write

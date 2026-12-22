@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import type { ActionEntry } from "@/hooks/useApps";
+import type { ActionEntry } from "@/types/launcher";
+import { hideWindow, listScripts, runScript, writeClipboard } from "@/lib/api";
+import type { ScriptInfo } from "@/types/backend";
 import { useApp } from "@/context/AppContext";
-import { ActionGroup, copyAndHide, hideWindow } from "@/extensions/actions";
+import type { ActionGroup } from "@/extensions/actions";
+import { copyAndHide } from "@/extensions/actions";
 import {
-  ScriptInfo,
   currentSession,
   failureMessage,
-  listScripts,
   matchScripts,
   publishRun,
   requestScriptSelection,
-  runScript,
   succeeded,
   withRunGuard,
 } from "./lib.scripts";
@@ -23,10 +22,10 @@ import {
 export async function executeScript(
   script: ScriptInfo,
   argument: string | null,
-  openOutput: () => void
+  openOutput: () => void,
 ): Promise<void> {
   const started = currentSession();
-  const output = await withRunGuard(script, () => runScript(script, argument));
+  const output = await withRunGuard(script, () => runScript(script.path, argument));
   // Summoned again meanwhile: report, but don't hide or navigate.
   const stillHere = currentSession() === started;
   if (script.mode === "output") {
@@ -39,7 +38,7 @@ export async function executeScript(
     const text = output.stdout.replace(/\n+$/, "");
     if (!text) throw new Error(`${script.title} não imprimiu nada para copiar`);
     if (stillHere) await copyAndHide(text);
-    else await invoke("write_clipboard", { text });
+    else await writeClipboard(text);
   } else if (stillHere) {
     await hideWindow();
   }
@@ -52,9 +51,15 @@ export function useScriptList(active: boolean): ScriptInfo[] {
     if (!active) return;
     let alive = true;
     listScripts()
-      .then((l) => { if (alive) setScripts(Array.isArray(l) ? l : []); })
-      .catch(() => { if (alive) setScripts([]); });
-    return () => { alive = false; };
+      .then((l) => {
+        if (alive) setScripts(Array.isArray(l) ? l : []);
+      })
+      .catch(() => {
+        if (alive) setScripts([]);
+      });
+    return () => {
+      alive = false;
+    };
   }, [active]);
   return scripts;
 }
@@ -81,7 +86,10 @@ export function useScriptActions(query: string, enabled = true): ActionGroup[] {
         subtitle: `${script.description ?? script.fileName}${withArg}${hint}`,
         // Missing argument: ask for it instead of running without one.
         run: needsArgument
-          ? () => { requestScriptSelection(script.path); setScreenRef.current("scripts"); }
+          ? () => {
+              requestScriptSelection(script.path);
+              setScreenRef.current("scripts");
+            }
           : () => executeScript(script, argument, () => setScreenRef.current("scripts")),
       };
     };
@@ -91,5 +99,3 @@ export function useScriptActions(query: string, enabled = true): ActionGroup[] {
     ];
   }, [enabled, scripts, query]);
 }
-
-export const openScriptsFolder = () => invoke<string>("open_scripts_folder");

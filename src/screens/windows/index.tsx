@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { WINDOW_COMMANDS, applyWindowAction } from "./lib.windows";
+import { applyWindowAction } from "@/lib/api";
+import type { WindowAction } from "@/types/backend";
+import { WINDOW_COMMANDS } from "./lib.windows";
 
 export function WindowsScreen() {
   const [error, setError] = useState<string | null>(null);
 
-  const run = (action: (typeof WINDOW_COMMANDS)[number]["action"]) => {
+  const run = (action: WindowAction) => {
     setError(null);
     applyWindowAction(action).catch((e) => setError(String(e)));
   };
@@ -16,7 +18,11 @@ export function WindowsScreen() {
         <code className="mx-1">janela esquerda</code>, <code className="mx-1">maximizar</code> ou
         <code className="mx-1">centralizar</code>. Funciona em sessões X11.
       </p>
-      {error && <div role="alert" className="rounded-lg bg-red-500/10 text-red-500 text-xs px-3 py-2">{error}</div>}
+      {error && (
+        <div role="alert" className="rounded-lg bg-red-500/10 text-red-500 text-xs px-3 py-2">
+          {error}
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-2 overflow-y-auto">
         {WINDOW_COMMANDS.map((c) => (
           <button

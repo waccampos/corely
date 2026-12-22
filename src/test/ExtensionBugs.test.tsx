@@ -5,12 +5,18 @@ import { AppProvider, useApp } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
 import { ScriptsScreen } from "@/screens/scripts";
 import { QuicklinksScreen } from "@/screens/quicklinks";
-import type { ScriptInfo, ScriptOutput } from "@/screens/scripts/lib.scripts";
+import type { ScriptInfo, ScriptOutput } from "@/types/backend";
 
 const mockInvoke = invoke as ReturnType<typeof vi.fn>;
 const script = (title: string, extra: Partial<ScriptInfo> = {}): ScriptInfo => ({
-  path: `/s/${title.toLowerCase()}.sh`, fileName: `${title.toLowerCase()}.sh`,
-  title, description: null, icon: null, mode: "silent", argument: null, ...extra,
+  path: `/s/${title.toLowerCase()}.sh`,
+  fileName: `${title.toLowerCase()}.sh`,
+  title,
+  description: null,
+  icon: null,
+  mode: "silent",
+  argument: null,
+  ...extra,
 });
 const ok: ScriptOutput = { stdout: "", stderr: "", code: 0, timedOut: false };
 
@@ -28,9 +34,11 @@ beforeEach(() => {
     if (cmd === "list_scripts") return Promise.resolve(scripts);
     if (cmd === "run_script") {
       runs.push(args!.path!);
-      return new Promise((r) => { finish = r; });
+      return new Promise((r) => {
+        finish = r;
+      });
     }
-    if (cmd === "calculate") return Promise.resolve(null);
+    if (cmd === "get_answer") return Promise.resolve(null);
     return Promise.resolve([]);
   });
 });
@@ -45,7 +53,11 @@ describe("#22 script que pede argumento", () => {
   it("sem argumento, Enter abre a tela de Scripts com o campo focado em vez de executar", async () => {
     scripts = [script("Olá", { argument: "nome" })];
     const user = userEvent.setup();
-    render(<AppProvider><Router /></AppProvider>);
+    render(
+      <AppProvider>
+        <Router />
+      </AppProvider>,
+    );
     await user.type(search(), "olá");
     expect(await screen.findByText(/Enter pede o argumento/)).toBeTruthy();
     await user.keyboard("{Enter}");
@@ -59,7 +71,11 @@ describe("#23 indicador de execução", () => {
   it("mostra 'Executando…' no rodapé enquanto o script roda", async () => {
     scripts = [script("Lento")];
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "lento");
     await screen.findAllByText("Lento");
     await user.keyboard("{Enter}");

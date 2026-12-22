@@ -1,5 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
-import type { ActionEntry } from "@/hooks/useApps";
+import { hideWindow, writeClipboard } from "@/lib/api";
+import type { ActionEntry } from "@/types/launcher";
 
 /**
  * A titled group of actions, shown above or below the regular results.
@@ -17,10 +17,8 @@ export interface ActionGroup {
   items: ActionEntry[];
 }
 
-export const hideWindow = () => invoke("hide_window");
-
 export async function copyAndHide(text: string) {
-  await invoke("write_clipboard", { text });
+  await writeClipboard(text);
   await hideWindow();
 }
 

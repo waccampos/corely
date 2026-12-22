@@ -1,13 +1,13 @@
 export const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 export const LOWER = "abcdefghijklmnopqrstuvwxyz";
-export const NUMS  = "0123456789";
-export const SYMS  = "!@#$%^&*()-_=+[]{}|;:,.<>?";
+export const NUMS = "0123456789";
+export const SYMS = "!@#$%^&*()-_=+[]{}|;:,.<>?";
 
 export type PasswordOpts = {
-    upper: boolean;
-    lower: boolean;
-    nums: boolean;
-    syms: boolean;
+  upper: boolean;
+  lower: boolean;
+  nums: boolean;
+  syms: boolean;
 };
 
 export type PasswordStrength = {
@@ -15,7 +15,3 @@ export type PasswordStrength = {
   color: string;
   pct: number;
 };
-
-
-
-

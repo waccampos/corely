@@ -21,10 +21,7 @@ export function Titlebar() {
       <div className="w-[60px]" />
       <div className="flex-1 flex justify-center items-center gap-2">
         <Zap size={13} style={{ color: accent }} />
-        <span
-          className="font-extrabold text-xs tracking-widest"
-          style={{ color: accent }}
-        >
+        <span className="font-extrabold text-xs tracking-widest" style={{ color: accent }}>
           CORELY
         </span>
         <span className="text-zinc-500 text-[11px]">·</span>

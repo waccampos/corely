@@ -1,34 +1,11 @@
-import { invoke } from "@tauri-apps/api/core";
-
-export type ScriptMode = "silent" | "output" | "copy";
-
-export interface ScriptInfo {
-  path: string;
-  fileName: string;
-  title: string;
-  description: string | null;
-  icon: string | null;
-  mode: ScriptMode;
-  /** Placeholder for the single argument, when the script takes one. */
-  argument: string | null;
-}
-
-export interface ScriptOutput {
-  stdout: string;
-  stderr: string;
-  code: number | null;
-  timedOut: boolean;
-}
+import { fold } from "@/lib/text";
+import type { ScriptInfo, ScriptOutput } from "@/types/backend";
 
 export interface ScriptRun {
   script: ScriptInfo;
   argument: string | null;
   output: ScriptOutput;
 }
-
-export const listScripts = () => invoke<ScriptInfo[]>("list_scripts");
-export const runScript = (script: ScriptInfo, argument: string | null) =>
-  invoke<ScriptOutput>("run_script", { path: script.path, argument });
 
 export const succeeded = (o: ScriptOutput) => !o.timedOut && o.code === 0;
 
@@ -37,11 +14,6 @@ export function failureMessage(script: ScriptInfo, o: ScriptOutput): string {
   if (o.timedOut) return `${script.title}: tempo esgotado (30 s)`;
   const detail = o.stderr.trim().split("\n").pop() || o.stdout.trim().split("\n").pop() || "";
   return `${script.title} saiu com código ${o.code ?? "?"}${detail ? `: ${detail}` : ""}`;
-}
-
-/** Lowercase, no accents, single spaces. */
-function fold(s: string): string {
-  return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim().replace(/\s+/g, " ");
 }
 
 export interface ScriptMatch {
@@ -112,7 +84,9 @@ export function subscribeRuns(listener: (run: ScriptRun) => void): () => void {
  * Scripts screen opens with it selected and the field focused.
  */
 let pendingSelection: string | null = null;
-export const requestScriptSelection = (path: string) => { pendingSelection = path; };
+export const requestScriptSelection = (path: string) => {
+  pendingSelection = path;
+};
 export function takePendingSelection(): string | null {
   const path = pendingSelection;
   pendingSelection = null;
@@ -138,11 +112,16 @@ export async function withRunGuard<T>(script: ScriptInfo, fn: () => Promise<T>):
  * or switch screens under the user's new search.
  */
 let session = 0;
-if (typeof window !== "undefined") window.addEventListener("focus", () => { session++; });
+if (typeof window !== "undefined")
+  window.addEventListener("focus", () => {
+    session++;
+  });
 export const currentSession = () => session;
 
 /**
  * The user moved on (typed another search, opened another screen): a script
  * finishing now must not hide Corely or switch screens either.
  */
-export const noteUserActivity = () => { session++; };
+export const noteUserActivity = () => {
+  session++;
+};

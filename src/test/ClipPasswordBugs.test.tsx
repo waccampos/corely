@@ -20,14 +20,22 @@ beforeEach(() => {
     { id: 2, type: "text", content: "segundo", timestamp: 0 },
   ];
   mockInvoke.mockReset();
-  mockInvoke.mockImplementation((cmd: string, args?: { id?: number; item?: (typeof history)[number]; index?: number }) => {
-    switch (cmd) {
-      case "get_clipboard_history": return Promise.resolve([...history]);
-      case "delete_clipboard_item": history = history.filter((h) => h.id !== args!.id); return Promise.resolve(null);
-      case "restore_clipboard_item": history.splice(args!.index!, 0, args!.item!); return Promise.resolve(null);
-      default: return Promise.resolve(null);
-    }
-  });
+  mockInvoke.mockImplementation(
+    (cmd: string, args?: { id?: number; item?: (typeof history)[number]; index?: number }) => {
+      switch (cmd) {
+        case "get_clipboard_history":
+          return Promise.resolve([...history]);
+        case "delete_clipboard_item":
+          history = history.filter((h) => h.id !== args!.id);
+          return Promise.resolve(null);
+        case "restore_clipboard_item":
+          history.splice(args!.index!, 0, args!.item!);
+          return Promise.resolve(null);
+        default:
+          return Promise.resolve(null);
+      }
+    },
+  );
 });
 
 describe("Clipboard History", () => {
@@ -44,7 +52,9 @@ describe("Clipboard History", () => {
     await screen.findAllByText("primeiro");
     fireEvent.keyDown(document, { key: "Backspace" });
     expect(mockInvoke).not.toHaveBeenCalledWith("delete_clipboard_item", expect.anything());
-    await act(async () => { fireEvent.keyDown(document, { key: "Delete" }); });
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Delete" });
+    });
     expect(mockInvoke).toHaveBeenCalledWith("delete_clipboard_item", { id: 1 });
     const user = userEvent.setup();
     await user.click(await screen.findByText("Desfazer"));

@@ -1,20 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useExpiringState } from "@/hooks/useExpiringState";
 import { useCopy } from "@/hooks/useCopy";
 import { Kbd } from "@/components/ui/kbd";
-import { GhostButton, PrimaryButton, SectionLabel, TextArea, TextField } from "@/components/ui/field";
-import { Plus, Trash2, Copy, Check, Search } from "@/icons";
-import { cn } from "@/common/utils";
-import { renderSnippet, useSnippets } from "./useSnippetActions";
 import {
-  PLACEHOLDERS,
-  Snippet,
-  normalizeKeyword,
-  preview,
-  validateSnippet,
-} from "./lib.snippets";
+  GhostButton,
+  PrimaryButton,
+  SectionLabel,
+  TextArea,
+  TextField,
+  SearchField,
+} from "@/components/ui/field";
+import { Plus, Trash2, Copy, Check } from "@/icons";
+import { normalizeKeyword } from "@/lib/text";
+import { cn } from "@/lib/utils";
+import { renderSnippet, useSnippets } from "./useSnippetActions";
+import type { Snippet } from "./lib.snippets";
+import { PLACEHOLDERS, preview, validateSnippet } from "./lib.snippets";
 
 type Draft = Omit<Snippet, "id">;
 const EMPTY: Draft = { keyword: "", name: "", content: "" };
+
+const toDraft = (s: Snippet | null | undefined): Draft =>
+  s ? { keyword: s.keyword, name: s.name, content: s.content } : EMPTY;
 
 /**
  * Unsaved edits, kept when the screen is left (Esc, another extension) so
@@ -30,15 +37,14 @@ export function discardSnippetDraft() {
 export function SnippetsScreen() {
   const [snippets, setSnippets] = useSnippets();
   const restored =
-    pendingDraft && (pendingDraft.selectedId === null || snippets.some((s) => s.id === pendingDraft!.selectedId))
+    pendingDraft &&
+    (pendingDraft.selectedId === null || snippets.some((s) => s.id === pendingDraft!.selectedId))
       ? pendingDraft
       : null;
-  const [selectedId, setSelectedId] = useState<string | null>(restored ? restored.selectedId : snippets[0]?.id ?? null);
-  const [draft, setDraft] = useState<Draft>(() => {
-    if (restored) return restored.draft;
-    const first = snippets[0];
-    return first ? { keyword: first.keyword, name: first.name, content: first.content } : EMPTY;
-  });
+  const [selectedId, setSelectedId] = useState<string | null>(
+    restored ? restored.selectedId : (snippets[0]?.id ?? null),
+  );
+  const [draft, setDraft] = useState<Draft>(() => restored?.draft ?? toDraft(snippets[0]));
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -48,7 +54,7 @@ export function SnippetsScreen() {
     const f = filter.trim().toLowerCase();
     if (!f) return snippets;
     return snippets.filter(
-      (s) => s.keyword.includes(f) || s.name.toLowerCase().includes(f) || s.content.toLowerCase().includes(f)
+      (s) => s.keyword.includes(f) || s.name.toLowerCase().includes(f) || s.content.toLowerCase().includes(f),
     );
   }, [snippets, filter]);
 
@@ -61,14 +67,24 @@ export function SnippetsScreen() {
     pendingDraft = dirty ? { selectedId, draft } : null;
   }, [dirty, selectedId, draft]);
 
+  /** Shows `snippet` in the editor (null: a blank one), dropping the draft. */
+  const open = (snippet: Snippet | null) => {
+    setSelectedId(snippet?.id ?? null);
+    setDraft(toDraft(snippet));
+    setError(null);
+    setSaved(false);
+  };
+
+  const edit = (changes: Partial<Draft>) => {
+    setDraft((prev) => ({ ...prev, ...changes }));
+    setSaved(false);
+  };
+
   /** Switching away saves pending edits; invalid edits block the switch. */
   const select = (s: Snippet | null) => {
     if (s?.id === selectedId && s !== null) return;
     if (dirty && !save()) return;
-    setSelectedId(s?.id ?? null);
-    setDraft(s ? { keyword: s.keyword, name: s.name, content: s.content } : EMPTY);
-    setError(null);
-    setSaved(false);
+    open(s);
   };
 
   function save(): boolean {
@@ -77,7 +93,11 @@ export function SnippetsScreen() {
       setError(problem);
       return false;
     }
-    const clean: Draft = { keyword: normalizeKeyword(draft.keyword), name: draft.name.trim(), content: draft.content };
+    const clean: Draft = {
+      keyword: normalizeKeyword(draft.keyword),
+      name: draft.name.trim(),
+      content: draft.content,
+    };
     if (selectedId) {
       setSnippets((prev) => prev.map((s) => (s.id === selectedId ? { ...s, ...clean } : s)));
     } else {
@@ -92,21 +112,15 @@ export function SnippetsScreen() {
   }
 
   /** Last deleted snippet, offered back with "Desfazer" for a few seconds. */
-  const [undo, setUndo] = useState<{ snippet: Snippet; index: number } | null>(null);
-  useEffect(() => {
-    if (!undo) return;
-    const t = setTimeout(() => setUndo(null), 6000);
-    return () => clearTimeout(t);
-  }, [undo]);
+  const [undo, setUndo] = useExpiringState<{ snippet: Snippet; index: number }>(6000);
 
   const restore = () => {
     if (!undo) return;
     const { snippet, index } = undo;
-    setSnippets((prev) => (prev.some((s) => s.id === snippet.id) ? prev : [...prev.slice(0, index), snippet, ...prev.slice(index)]));
-    setSelectedId(snippet.id);
-    setDraft({ keyword: snippet.keyword, name: snippet.name, content: snippet.content });
-    setError(null);
-    setSaved(false);
+    setSnippets((prev) =>
+      prev.some((s) => s.id === snippet.id) ? prev : [...prev.slice(0, index), snippet, ...prev.slice(index)],
+    );
+    open(snippet);
     setUndo(null);
   };
 
@@ -117,11 +131,7 @@ export function SnippetsScreen() {
     const rest = snippets.filter((s) => s.id !== selectedId);
     setSnippets(rest);
     // Deleting discards the draft: don't route through select()'s auto-save.
-    const next = rest[0] ?? null;
-    setSelectedId(next?.id ?? null);
-    setDraft(next ? { keyword: next.keyword, name: next.name, content: next.content } : EMPTY);
-    setError(null);
-    setSaved(false);
+    open(rest[0] ?? null);
   };
 
   const contentRef = useRef<HTMLTextAreaElement>(null);
@@ -132,8 +142,7 @@ export function SnippetsScreen() {
     const content = draft.content;
     const start = el ? el.selectionStart : content.length;
     const end = el ? el.selectionEnd : content.length;
-    setDraft({ ...draft, content: content.slice(0, start) + token + content.slice(end) });
-    setSaved(false);
+    edit({ content: content.slice(0, start) + token + content.slice(end) });
     // Put the cursor right after the inserted token.
     requestAnimationFrame(() => {
       if (!el) return;
@@ -147,22 +156,22 @@ export function SnippetsScreen() {
       {/* List */}
       <div className="w-64 border-r border-zinc-200 dark:border-zinc-800 flex flex-col shrink-0">
         <div className="p-3 flex gap-2 border-b border-zinc-200 dark:border-zinc-800">
-          <div className="relative flex-1">
-            <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
-            <TextField
-              aria-label="Filtrar snippets"
-              placeholder="Filtrar…"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className="pl-7 h-8 text-xs"
-            />
-          </div>
+          <SearchField
+            wrapperClassName="flex-1"
+            aria-label="Filtrar snippets"
+            placeholder="Filtrar…"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            className="h-8 text-xs"
+          />
           <GhostButton aria-label="Novo snippet" onClick={() => select(null)}>
             <Plus size={13} />
           </GhostButton>
         </div>
         <div className="flex-1 overflow-y-auto py-1">
-          {visible.length === 0 && <div className="text-xs text-zinc-500 text-center mt-6">Nenhum snippet.</div>}
+          {visible.length === 0 && (
+            <div className="text-xs text-zinc-500 text-center mt-6">Nenhum snippet.</div>
+          )}
           {visible.map((s) => (
             <button
               key={s.id}
@@ -171,11 +180,13 @@ export function SnippetsScreen() {
                 "w-full text-left px-3 py-2 border-l-2 transition-colors",
                 s.id === selectedId
                   ? "bg-[var(--accent-dim)] border-l-[var(--accent-color)]"
-                  : "border-l-transparent hover:bg-zinc-200/40 dark:hover:bg-zinc-800/40"
+                  : "border-l-transparent hover:bg-zinc-200/40 dark:hover:bg-zinc-800/40",
               )}
             >
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate flex-1">{s.name}</span>
+                <span className="text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate flex-1">
+                  {s.name}
+                </span>
                 <Kbd>{s.keyword}</Kbd>
               </div>
               <div className="text-[11px] text-zinc-500 truncate mt-0.5">{preview(s.content, 40)}</div>
@@ -198,14 +209,14 @@ export function SnippetsScreen() {
             aria-label="Nome"
             placeholder="Nome"
             value={draft.name}
-            onChange={(e) => { setDraft({ ...draft, name: e.target.value }); setSaved(false); }}
+            onChange={(e) => edit({ name: e.target.value })}
             className="flex-1"
           />
           <TextField
             aria-label="Palavra-chave"
             placeholder="palavra-chave"
             value={draft.keyword}
-            onChange={(e) => { setDraft({ ...draft, keyword: e.target.value }); setSaved(false); }}
+            onChange={(e) => edit({ keyword: e.target.value })}
             className="w-36 font-mono"
           />
         </div>
@@ -214,7 +225,7 @@ export function SnippetsScreen() {
           aria-label="Conteúdo"
           placeholder="Texto do snippet…"
           value={draft.content}
-          onChange={(e) => { setDraft({ ...draft, content: e.target.value }); setSaved(false); }}
+          onChange={(e) => edit({ content: e.target.value })}
           className="flex-1 min-h-32"
         />
         <div className="flex flex-wrap gap-1.5">
@@ -231,7 +242,15 @@ export function SnippetsScreen() {
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <PrimaryButton type="submit">{saved ? <><Check size={13} /> Salvo</> : "Salvar"}</PrimaryButton>
+          <PrimaryButton type="submit">
+            {saved ? (
+              <>
+                <Check size={13} /> Salvo
+              </>
+            ) : (
+              "Salvar"
+            )}
+          </PrimaryButton>
           <GhostButton
             type="button"
             disabled={!draft.content}
@@ -241,23 +260,36 @@ export function SnippetsScreen() {
           </GhostButton>
           <div className="flex-1" />
           {selectedId && (
-            <GhostButton type="button" aria-label="Excluir snippet" onClick={remove} className="hover:text-red-500">
+            <GhostButton
+              type="button"
+              aria-label="Excluir snippet"
+              onClick={remove}
+              className="hover:text-red-500"
+            >
               <Trash2 size={12} /> Excluir
             </GhostButton>
           )}
         </div>
         <div className="text-[11px] min-h-4">
           {error ? (
-            <span role="alert" className="text-red-500">{error}</span>
+            <span role="alert" className="text-red-500">
+              {error}
+            </span>
           ) : undo ? (
             <span role="status" className="text-zinc-500">
               Snippet “{undo.snippet.name || undo.snippet.keyword}” excluído.{" "}
-              <button type="button" onClick={restore} className="font-semibold text-[var(--accent-color)] hover:underline">
+              <button
+                type="button"
+                onClick={restore}
+                className="font-semibold text-[var(--accent-color)] hover:underline"
+              >
                 Desfazer
               </button>
             </span>
           ) : (
-            <span className="text-zinc-500">No launcher, digite a palavra-chave ou o nome e tecle Enter para copiar.</span>
+            <span className="text-zinc-500">
+              No launcher, digite a palavra-chave ou o nome e tecle Enter para copiar.
+            </span>
           )}
         </div>
       </form>

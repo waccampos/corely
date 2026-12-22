@@ -4,14 +4,20 @@ import { invoke } from "@tauri-apps/api/core";
 import { AppProvider, useApp } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
 import { ScriptsScreen } from "@/screens/scripts";
-import { ScriptInfo, ScriptOutput, failureMessage, matchScripts, publishRun } from "@/screens/scripts/lib.scripts";
+import type { ScriptInfo, ScriptOutput } from "@/types/backend";
+import { failureMessage, matchScripts, publishRun } from "@/screens/scripts/lib.scripts";
 import { act } from "@testing-library/react";
 
 const mockInvoke = invoke as ReturnType<typeof vi.fn>;
 const script = (title: string, extra: Partial<ScriptInfo> = {}): ScriptInfo => ({
   path: `/home/u/.config/corely/scripts/${title.toLowerCase().replace(/\s+/g, "-")}.sh`,
   fileName: `${title.toLowerCase().replace(/\s+/g, "-")}.sh`,
-  title, description: null, icon: null, mode: "silent", argument: null, ...extra,
+  title,
+  description: null,
+  icon: null,
+  mode: "silent",
+  argument: null,
+  ...extra,
 });
 const ok = (stdout = ""): ScriptOutput => ({ stdout, stderr: "", code: 0, timedOut: false });
 
@@ -27,13 +33,17 @@ beforeEach(() => {
   mockInvoke.mockReset();
   mockInvoke.mockImplementation((cmd: string, args?: { path?: string; argument?: string | null }) => {
     switch (cmd) {
-      case "list_scripts": return Promise.resolve(scripts);
+      case "list_scripts":
+        return Promise.resolve(scripts);
       case "run_script":
         runs.push({ path: args!.path!, argument: args!.argument ?? null });
         return Promise.resolve(output);
-      case "open_scripts_folder": return Promise.resolve("/home/u/.config/corely/scripts");
-      case "calculate": return Promise.resolve(null);
-      default: return Promise.resolve([]);
+      case "open_scripts_folder":
+        return Promise.resolve("/home/u/.config/corely/scripts");
+      case "get_answer":
+        return Promise.resolve(null);
+      default:
+        return Promise.resolve([]);
     }
   });
 });
@@ -68,8 +78,12 @@ describe("lib.scripts", () => {
 
   it("mensagem de falha usa a última linha do stderr", () => {
     const s = script("X");
-    expect(failureMessage(s, { stdout: "", stderr: "a\nboom\n", code: 2, timedOut: false })).toBe("X saiu com código 2: boom");
-    expect(failureMessage(s, { stdout: "", stderr: "", code: null, timedOut: true })).toBe("X: tempo esgotado (30 s)");
+    expect(failureMessage(s, { stdout: "", stderr: "a\nboom\n", code: 2, timedOut: false })).toBe(
+      "X saiu com código 2: boom",
+    );
+    expect(failureMessage(s, { stdout: "", stderr: "", code: null, timedOut: true })).toBe(
+      "X: tempo esgotado (30 s)",
+    );
   });
 });
 
@@ -77,7 +91,11 @@ describe("Scripts no launcher", () => {
   it("modo silent: executa e fecha", async () => {
     scripts = [script("Backup", { icon: "💾" })];
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "backup");
     expect(await screen.findByText("Backup")).toBeTruthy();
     await user.keyboard("{Enter}");
@@ -89,17 +107,27 @@ describe("Scripts no launcher", () => {
     scripts = [script("IP", { mode: "copy" })];
     output = ok("192.168.0.10\n");
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "ip");
     await screen.findByText("IP");
     await user.keyboard("{Enter}");
-    await vi.waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("write_clipboard", { text: "192.168.0.10" }));
+    await vi.waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith("write_clipboard", { text: "192.168.0.10" }),
+    );
   });
 
   it("passa o argumento digitado depois do título", async () => {
     scripts = [script("Olá", { argument: "nome" })];
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "olá Ana");
     expect(await screen.findByText(/argumento: Ana/)).toBeTruthy();
     await user.keyboard("{Enter}");
@@ -110,7 +138,11 @@ describe("Scripts no launcher", () => {
     scripts = [script("Backup")];
     output = { stdout: "", stderr: "disco cheio\n", code: 1, timedOut: false };
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "backup");
     await screen.findByText("Backup");
     await user.keyboard("{Enter}");
@@ -122,7 +154,12 @@ describe("Scripts no launcher", () => {
     scripts = [script("Status", { mode: "output" })];
     output = ok("tudo certo\n");
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /><CurrentScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+        <CurrentScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "status");
     await screen.findByText("Status");
     await user.keyboard("{Enter}");
@@ -136,12 +173,18 @@ describe("Scripts no launcher", () => {
       if (cmd === "list_scripts") return Promise.resolve(scripts);
       if (cmd === "run_script") {
         runs.push({ path: args!.path!, argument: null });
-        return new Promise((r) => { finish = r; });
+        return new Promise((r) => {
+          finish = r;
+        });
       }
-      return Promise.resolve(cmd === "calculate" ? null : []);
+      return Promise.resolve(cmd === "get_answer" ? null : []);
     });
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "lento");
     await screen.findByText("Lento");
     await user.keyboard("{Enter}");
@@ -156,11 +199,18 @@ describe("Scripts no launcher", () => {
     let finish!: (o: ScriptOutput) => void;
     mockInvoke.mockImplementation((cmd: string) => {
       if (cmd === "list_scripts") return Promise.resolve(scripts);
-      if (cmd === "run_script") return new Promise((r) => { finish = r; });
-      return Promise.resolve(cmd === "calculate" ? null : []);
+      if (cmd === "run_script")
+        return new Promise((r) => {
+          finish = r;
+        });
+      return Promise.resolve(cmd === "get_answer" ? null : []);
     });
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "lento");
     await screen.findByText("Lento");
     await user.keyboard("{Enter}");
@@ -173,7 +223,11 @@ describe("Scripts no launcher", () => {
     localStorage.setItem("corely-exts", JSON.stringify({ 14: false }));
     scripts = [script("Backup")];
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "backup");
     await new Promise((r) => setTimeout(r, 100));
     expect(mockInvoke).not.toHaveBeenCalledWith("list_scripts");
@@ -185,7 +239,11 @@ describe("Tela de scripts", () => {
     scripts = [script("Olá", { argument: "nome", mode: "output" })];
     output = { stdout: "Olá, Ana!\n", stderr: "aviso\n", code: 0, timedOut: false };
     const user = userEvent.setup();
-    render(<AppProvider><ScriptsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <ScriptsScreen />
+      </AppProvider>,
+    );
     await user.click(await screen.findByText("Olá"));
     await user.type(screen.getByLabelText("Argumento: nome"), "Ana{Enter}");
     expect(runs).toEqual([{ path: scripts[0].path, argument: "Ana" }]);
@@ -198,7 +256,11 @@ describe("Tela de scripts", () => {
     scripts = [script("Lento")];
     output = { stdout: "", stderr: "", code: null, timedOut: true };
     const user = userEvent.setup();
-    render(<AppProvider><ScriptsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <ScriptsScreen />
+      </AppProvider>,
+    );
     await user.click(await screen.findByText("Lento"));
     await user.click(screen.getByText("Executar"));
     expect(await screen.findByText(/Tempo esgotado/)).toBeTruthy();
@@ -209,12 +271,20 @@ describe("Tela de scripts", () => {
   it("resultado do launcher chega à tela já aberta (e não fica pendente)", async () => {
     const s = script("Status", { mode: "output" });
     scripts = [s];
-    const { unmount } = render(<AppProvider><ScriptsScreen /></AppProvider>);
+    const { unmount } = render(
+      <AppProvider>
+        <ScriptsScreen />
+      </AppProvider>,
+    );
     await screen.findByText("Status");
     act(() => publishRun({ script: s, argument: null, output: ok("novo resultado\n") }));
     expect((await screen.findByLabelText("Saída")).textContent).toBe("novo resultado\n");
     unmount();
-    render(<AppProvider><ScriptsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <ScriptsScreen />
+      </AppProvider>,
+    );
     await screen.findByText("Status");
     expect(screen.queryByLabelText("Saída")).toBeNull();
   });
@@ -224,11 +294,21 @@ describe("Tela de scripts", () => {
     let finish!: (o: ScriptOutput) => void;
     mockInvoke.mockImplementation((cmd: string, args?: { path?: string }) => {
       if (cmd === "list_scripts") return Promise.resolve(scripts);
-      if (cmd === "run_script") { runs.push({ path: args!.path!, argument: null }); return new Promise((r) => { finish = r; }); }
+      if (cmd === "run_script") {
+        runs.push({ path: args!.path!, argument: null });
+        return new Promise((r) => {
+          finish = r;
+        });
+      }
       return Promise.resolve([]);
     });
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /><ScriptsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+        <ScriptsScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "lento");
     await screen.findAllByText("Lento");
     await user.keyboard("{Enter}");
@@ -240,7 +320,11 @@ describe("Tela de scripts", () => {
   });
 
   it("pasta vazia explica como adicionar", async () => {
-    render(<AppProvider><ScriptsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <ScriptsScreen />
+      </AppProvider>,
+    );
     expect(await screen.findByText(/Nenhum script executável/)).toBeTruthy();
   });
 });

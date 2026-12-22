@@ -1,22 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import type { ActionEntry } from "@/hooks/useApps";
-import { ActionGroup, splitKeyword } from "@/extensions/actions";
-
-export interface ProcessInfo {
-  pid: number;
-  name: string;
-  command: string;
-  ports: number[];
-  memoryKb: number;
-  /** Part of the desktop session (gnome-shell, systemd…): needs confirmation. */
-  critical: boolean;
-}
-
-export interface FindResult {
-  processes: ProcessInfo[];
-  portOwnedByOtherUser: boolean;
-}
+import { findProcesses, killProcess } from "@/lib/api";
+import type { ProcessInfo } from "@/types/backend";
+import type { ActionEntry } from "@/types/launcher";
+import type { ActionGroup } from "@/extensions/actions";
+import { splitKeyword } from "@/extensions/actions";
 
 /** "kill node", "matar 3000", "porta 5173". */
 const KILL_WORDS = ["kill", "matar", "encerrar"];
@@ -109,7 +96,7 @@ export function useProcessActions(query: string, enabled = true): ActionGroup[] 
     if (!parsed || !parsed.term) return;
     let stale = false;
     const t = setTimeout(() => {
-      invoke<FindResult>("find_processes", { query: parsed.term, portsOnly: parsed.portsOnly })
+      findProcesses(parsed.term, parsed.portsOnly)
         .then((r) => {
           if (stale) return;
           const next = r?.processes ?? [];
@@ -138,6 +125,7 @@ export function useProcessActions(query: string, enabled = true): ActionGroup[] 
       stale = true;
       clearTimeout(t);
     };
+    // `parsed` is a new object every render; `key` identifies its content.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, refresh]);
 
@@ -148,21 +136,33 @@ export function useProcessActions(query: string, enabled = true): ActionGroup[] 
 
     const current = rows?.key === key ? rows : null;
     if (!parsed.term) {
-      items.push(info("process:hint", "💡", "Digite o nome, o PID ou a porta", "Ex.: kill node · kill 3000 · porta 5173"));
+      items.push(
+        info(
+          "process:hint",
+          "💡",
+          "Digite o nome, o PID ou a porta",
+          "Ex.: kill node · kill 3000 · porta 5173",
+        ),
+      );
     } else if (!current) {
       items.push(info("process:loading", "⏳", "Buscando processos…"));
     } else if (current.list.length === 0) {
       items.push(
         current.portOwnedByOtherUser
-          ? info("process:other-user", "🔒", `A porta ${parsed.term} está em uso por um processo de outro usuário`, "Sem permissão para ver ou encerrar esse processo")
-          : info("process:none", "🔍", `Nenhum processo encontrado para "${parsed.term}"`)
+          ? info(
+              "process:other-user",
+              "🔒",
+              `A porta ${parsed.term} está em uso por um processo de outro usuário`,
+              "Sem permissão para ver ou encerrar esse processo",
+            )
+          : info("process:none", "🔍", `Nenhum processo encontrado para "${parsed.term}"`),
       );
     }
 
     const signal = async (p: ProcessInfo, force: boolean) => {
       setPhase((prev) => ({ ...prev, [p.pid]: "sending" }));
       try {
-        await invoke("kill_process", { pid: p.pid, force });
+        await killProcess(p.pid, force);
         setStatus(null);
       } catch (e) {
         setStatus(String(e));
@@ -208,6 +208,7 @@ export function useProcessActions(query: string, enabled = true): ActionGroup[] 
       }
     }
     return [{ title: "Processos", position: "top", items }];
+    // `parsed` is a new object every render; `key` identifies its content.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, rows, phase, confirming, status]);
 }

@@ -1,9 +1,10 @@
-import { useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useCallback, useEffect } from "react";
 import { autoHideSuspended } from "@/lib/autoHide";
 import { noteUserActivity } from "@/screens/scripts/lib.scripts";
-import { listen } from "@tauri-apps/api/event";
-import { AppProvider, useApp, Screen } from "@/context/AppContext";
+import { useTauriEvent } from "@/hooks/useTauriEvent";
+import { hideWindow } from "@/lib/api";
+import type { Screen } from "@/context/AppContext";
+import { AppProvider, useApp } from "@/context/AppContext";
 import { Titlebar } from "@/components/Titlebar";
 import { LauncherScreen } from "@/screens/launcher";
 import { ClipboardScreen } from "@/screens/clipboard";
@@ -17,32 +18,39 @@ import { ProcessesScreen } from "@/screens/processes";
 import { EmojiScreen } from "@/screens/emoji";
 import { ScriptsScreen } from "@/screens/scripts";
 import { WindowsScreen } from "@/screens/windows";
+import { DockerScreen } from "@/screens/docker";
+import { QrCodeScreen } from "@/screens/qrcode";
+import { TimersScreen } from "@/screens/timers";
 
 const SCREENS: Record<Screen, React.FC> = {
-  launcher:      LauncherScreen,
-  clipboard:     ClipboardScreen,
-  colorpicker:   ColorPickerScreen,
-  password:      PasswordScreen,
+  launcher: LauncherScreen,
+  clipboard: ClipboardScreen,
+  colorpicker: ColorPickerScreen,
+  password: PasswordScreen,
   jsonformatter: JsonFormatterScreen,
-  quicklinks:    QuicklinksScreen,
-  snippets:      SnippetsScreen,
-  processes:     ProcessesScreen,
-  emoji:         EmojiScreen,
-  scripts:       ScriptsScreen,
-  windows:       WindowsScreen,
-  settings:      SettingsScreen,
+  quicklinks: QuicklinksScreen,
+  snippets: SnippetsScreen,
+  processes: ProcessesScreen,
+  emoji: EmojiScreen,
+  scripts: ScriptsScreen,
+  windows: WindowsScreen,
+  docker: DockerScreen,
+  qrcode: QrCodeScreen,
+  timers: TimersScreen,
+  settings: SettingsScreen,
 };
 
 function AppShell() {
   const { theme, transparency, transparencyAmount, closeOnBlur, screen, setScreen } = useApp();
 
   // Global "Histórico do Clipboard" shortcut (and others) ask for a screen.
-  useEffect(() => {
-    const off = listen<string>("corely://navigate", (e) => {
-      if (e.payload in SCREENS) setScreen(e.payload as Screen);
-    }).catch(() => () => {});
-    return () => { off.then((fn) => fn()); };
-  }, [setScreen]);
+  const navigate = useCallback(
+    (target: string) => {
+      if (target in SCREENS) setScreen(target as Screen);
+    },
+    [setScreen],
+  );
+  useTauriEvent("corely://navigate", navigate);
 
   // A slow script finishing after the user moved on must not hide Corely.
   useEffect(() => noteUserActivity(), [screen]);
@@ -62,7 +70,7 @@ function AppShell() {
   useEffect(() => {
     if (!closeOnBlur) return;
     const handler = () => {
-      if (!autoHideSuspended()) invoke("hide_window");
+      if (!autoHideSuspended()) hideWindow();
     };
     window.addEventListener("blur", handler);
     return () => window.removeEventListener("blur", handler);
@@ -71,8 +79,12 @@ function AppShell() {
   const isDark = theme === "dark";
   const alpha = (transparencyAmount / 100).toFixed(2);
   const winBg = transparency
-    ? isDark ? `rgba(9,9,11,${alpha})` : `rgba(244,244,245,${alpha})`
-    : isDark ? "#09090b" : "#fafafa";
+    ? isDark
+      ? `rgba(9,9,11,${alpha})`
+      : `rgba(244,244,245,${alpha})`
+    : isDark
+      ? "#09090b"
+      : "#fafafa";
   const winBorder = isDark ? "#27272a" : "#d4d4d8";
 
   const Screen = SCREENS[screen];

@@ -1,4 +1,6 @@
-mod core;
+mod features;
+mod platform;
+mod shared;
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -8,46 +10,56 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_store::Builder::new().build())
-        .manage(core::calculator::currency::CurrencyState::default())
+        .manage(features::answers::CurrencyState::default())
         .invoke_handler(tauri::generate_handler![
-            core::orchestrator::get_items,
-            core::orchestrator::launch_app,
-            core::orchestrator::search_files,
-            core::orchestrator::open_path,
-            core::commands::hide_window,
-            core::calculator::calculate,
-            core::processes::find_processes,
-            core::processes::top_processes,
-            core::processes::kill_process,
-            core::scripts::list_scripts,
-            core::scripts::run_script,
-            core::scripts::open_scripts_folder,
-            core::wm::window_action,
-            core::shortcuts::get_shortcuts,
-            core::shortcuts::save_shortcut,
-            core::shortcuts::reset_shortcuts,
-            core::shortcuts::suspend_shortcuts,
-            core::shortcuts::resume_shortcuts,
-            core::clipboard::get_clipboard_history,
-            core::clipboard::delete_clipboard_item,
-            core::clipboard::clear_clipboard_history,
-            core::clipboard::write_clipboard,
-            core::clipboard::read_clipboard,
-            core::clipboard::write_secret_clipboard,
-            core::clipboard::restore_clipboard_item,
-            core::clipboard::paste_text,
-            core::colorpick::pick_screen_color,
+            features::launcher::commands::get_items,
+            features::launcher::commands::launch_app,
+            features::launcher::commands::search_files,
+            features::launcher::commands::open_path,
+            platform::window::hide_window,
+            features::answers::commands::get_answer,
+            features::processes::commands::find_processes,
+            features::processes::commands::top_processes,
+            features::processes::commands::kill_process,
+            features::scripts::commands::list_scripts,
+            features::scripts::commands::run_script,
+            features::scripts::commands::open_scripts_folder,
+            features::window_manager::commands::window_action,
+            features::shortcuts::commands::get_shortcuts,
+            features::shortcuts::commands::save_shortcut,
+            features::shortcuts::commands::reset_shortcuts,
+            features::shortcuts::commands::suspend_shortcuts,
+            features::shortcuts::commands::resume_shortcuts,
+            features::clipboard::commands::get_clipboard_history,
+            features::clipboard::commands::delete_clipboard_item,
+            features::clipboard::commands::clear_clipboard_history,
+            features::clipboard::commands::write_clipboard,
+            features::clipboard::commands::read_clipboard,
+            features::clipboard::commands::write_secret_clipboard,
+            features::clipboard::commands::restore_clipboard_item,
+            features::clipboard::commands::paste_text,
+            features::color_picker::pick_screen_color,
+            features::docker::commands::list_containers,
+            features::docker::commands::container_action,
+            features::docker::commands::container_logs,
+            features::qr_code::generate_qr,
+            features::qr_code::copy_qr,
+            features::qr_code::save_qr,
+            features::timers::commands::list_timers,
+            features::timers::commands::create_timer,
+            features::timers::commands::cancel_timer,
         ])
         .setup(|app| {
-            core::tray::init(app)?;
-            core::window::init(app)?;
-            core::shortcuts::init(app)?;
-            core::clipboard::start_monitor(app.handle().clone());
-            start_currency_refresh(app.handle());
+            platform::tray::init(app)?;
+            platform::window::init(app)?;
+            features::shortcuts::init(app)?;
+            features::clipboard::start_monitor(app.handle().clone());
+            features::timers::start(app.handle().clone());
+            features::answers::start_currency_refresh(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 window.on_window_event(|event| {
                     if let tauri::WindowEvent::Focused(focused) = event {
-                        core::clipboard::set_paused(*focused);
+                        features::clipboard::set_paused(*focused);
                     }
                 });
             }
@@ -55,21 +67,4 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
-}
-
-/// Loads cached exchange rates from disk, then refreshes them right away and
-/// every hour so currency answers stay current even before anyone asks.
-fn start_currency_refresh(app: &tauri::AppHandle) {
-    use core::calculator::currency::{CurrencyState, BACKGROUND_REFRESH};
-    if let Ok(dir) = app.path().app_data_dir() {
-        app.state::<CurrencyState>().init(dir.join("exchange-rates.json"));
-    }
-    let handle = app.clone();
-    tauri::async_runtime::spawn(async move {
-        let state = handle.state::<CurrencyState>();
-        loop {
-            state.ensure_fresh().await;
-            tokio::time::sleep(BACKGROUND_REFRESH).await;
-        }
-    });
 }

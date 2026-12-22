@@ -98,9 +98,14 @@ export function ClipboardScreen() {
         const prev = filtered[idx - 1];
         if (prev) setSelectedId(prev.id);
       } else if (e.key === "Enter" && sel) {
+        // A focused button does its own job; pasting too would run both.
+        if ((document.activeElement as HTMLElement | null)?.closest("button") || e.repeat) return;
         pasteNow(sel.content);
       } else if (e.key === "Delete" && sel) {
-        // Only Delete removes (Backspace is for editing the search).
+        // Only Delete removes (Backspace is for editing the search), and only
+        // when the search has nothing for it to erase.
+        const input = inputRef.current;
+        if (input && document.activeElement === input && input.selectionStart !== input.value.length) return;
         e.preventDefault();
         remove(sel.id);
       }
@@ -197,6 +202,7 @@ export function ClipboardScreen() {
                 <Button
                   variant="ghost"
                   size="icon"
+                  aria-label="Remover do histórico"
                   onClick={() => remove(sel.id)}
                   className="text-zinc-500 hover:text-red-400 hover:bg-red-400/10"
                 >

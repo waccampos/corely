@@ -1,3 +1,6 @@
+import { hasStringFields } from "@/hooks/useStoredList";
+import { normalizeKeyword } from "@/lib/text";
+
 export interface Snippet {
   id: string;
   /** Typed in the launcher to find it: "sig". */
@@ -6,8 +9,6 @@ export interface Snippet {
   /** Text with optional placeholders like {data} or {clipboard}. */
   content: string;
 }
-
-import { hasStringFields } from "@/hooks/useStoredList";
 
 export const SNIPPETS_KEY = "corely-snippets";
 
@@ -80,10 +81,6 @@ export function expandSnippet(content: string, ctx: ExpandContext): string {
     const fn = values[name.toLowerCase()];
     return fn ? fn() : whole;
   });
-}
-
-export function normalizeKeyword(keyword: string): string {
-  return keyword.trim().toLowerCase().replace(/\s+/g, "");
 }
 
 export function sanitizeSnippet(raw: unknown): Snippet | null {

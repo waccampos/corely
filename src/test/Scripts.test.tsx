@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AppProvider, useApp } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
 import { ScriptsScreen } from "@/screens/scripts";
-import type { ScriptInfo, ScriptOutput } from "@/screens/scripts/lib.scripts";
+import type { ScriptInfo, ScriptOutput } from "@/types/backend";
 import { failureMessage, matchScripts, publishRun } from "@/screens/scripts/lib.scripts";
 import { act } from "@testing-library/react";
 

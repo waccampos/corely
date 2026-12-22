@@ -1,4 +1,4 @@
-import type { LauncherItem } from "@/hooks/useApps";
+import type { LauncherItem } from "@/types/launcher";
 
 interface Options {
   filtered: LauncherItem[];

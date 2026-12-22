@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import type { Shortcut } from "@/data";
+import * as api from "@/lib/api";
+import type { Shortcut } from "@/types/backend";
 
 export function useShortcuts() {
   const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    invoke<Shortcut[]>("get_shortcuts")
+    api
+      .getShortcuts()
       .then((s) => setShortcuts(Array.isArray(s) ? s : []))
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -16,7 +17,7 @@ export function useShortcuts() {
   /** Resolves to an error message (invalid or taken), or null when saved. */
   const updateShortcut = async (index: number, keys: string[]): Promise<string | null> => {
     try {
-      await invoke("save_shortcut", { index, keys });
+      await api.saveShortcut(index, keys);
     } catch (e) {
       return String(e);
     }
@@ -25,8 +26,7 @@ export function useShortcuts() {
   };
 
   const resetShortcuts = async () => {
-    const defs = await invoke<Shortcut[]>("reset_shortcuts");
-    setShortcuts(defs);
+    setShortcuts(await api.resetShortcuts());
   };
 
   return { shortcuts, updateShortcut, resetShortcuts, loading };

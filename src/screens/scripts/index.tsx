@@ -1,18 +1,11 @@
 import { useEffect, useState } from "react";
+import { listScripts, openScriptsFolder, runScript } from "@/lib/api";
+import type { ScriptInfo } from "@/types/backend";
 import { useApp } from "@/context/AppContext";
 import { GhostButton, PrimaryButton, TextField } from "@/components/ui/field";
 import { RotateCcw } from "@/icons";
-import type { ScriptInfo, ScriptRun } from "./lib.scripts";
-import {
-  listScripts,
-  runScript,
-  subscribeRuns,
-  succeeded,
-  takePendingRun,
-  takePendingSelection,
-  withRunGuard,
-} from "./lib.scripts";
-import { openScriptsFolder } from "./useScriptActions";
+import type { ScriptRun } from "./lib.scripts";
+import { subscribeRuns, succeeded, takePendingRun, takePendingSelection, withRunGuard } from "./lib.scripts";
 
 const MODE_LABEL: Record<ScriptInfo["mode"], string> = {
   silent: "executa e fecha",
@@ -69,7 +62,7 @@ export function ScriptsScreen() {
     setError(null);
     const arg = s.argument && argument.trim() ? argument.trim() : null;
     try {
-      const output = await withRunGuard(s, () => runScript(s, arg));
+      const output = await withRunGuard(s, () => runScript(s.path, arg));
       setRun({ script: s, argument: arg, output });
     } catch (e) {
       setError(String(e));

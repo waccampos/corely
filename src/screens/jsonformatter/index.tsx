@@ -1,8 +1,9 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useCopy } from "@/hooks/useCopy";
 import { Copy, Check, X, AlertTriangle } from "@/icons";
-import { cn } from "@/common/utils";
+import { SectionLabel } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 import { isErr, isOk } from "@/lib/result";
 
 import { parseJSON } from "./lib.jsonformatter";
@@ -35,37 +36,24 @@ export function JsonFormatterScreen() {
 
   const { copied, copyText } = useCopy();
 
-  const format = useCallback(() => {
-    if (!input.trim()) return;
-    const result = parseJSON(input);
-
+  /** Shows `text` as JSON (compact without `spaces`), or why it is invalid. */
+  const convert = (text: string, spaces?: IdentType) => {
+    const result = parseJSON(text);
     if (isErr(result)) {
       setError(result.error);
       return;
     }
+    setOutput(JSON.stringify(result.data, null, spaces));
+    setError(null);
+  };
 
-    if (isOk(result)) {
-      setOutput(JSON.stringify(result.data, null, indent));
-      setError(null);
-      return;
-    }
-  }, [input, indent]);
+  const format = () => {
+    if (input.trim()) convert(input, indent);
+  };
 
-  const minify = useCallback(() => {
-    if (!input.trim()) return;
-    const result = parseJSON(input);
-
-    if (isErr(result)) {
-      setError(result.error);
-      return;
-    }
-
-    if (isOk(result)) {
-      setOutput(JSON.stringify(result.data));
-      setError(null);
-      return;
-    }
-  }, [input]);
+  const minify = () => {
+    if (input.trim()) convert(input);
+  };
 
   // Choosing an indent reformats right away when there is output.
   const changeIndent = (next: IdentType) => {
@@ -78,20 +66,7 @@ export function JsonFormatterScreen() {
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const text = e.clipboardData.getData("text");
-    setTimeout(() => {
-      const result = parseJSON(text);
-
-      if (isErr(result)) {
-        setError(result.error);
-        return;
-      }
-
-      if (isOk(result)) {
-        setOutput(JSON.stringify(result.data, null, indent));
-        setError(null);
-        return;
-      }
-    }, 0);
+    setTimeout(() => convert(text, indent), 0);
   };
 
   return (
@@ -99,9 +74,7 @@ export function JsonFormatterScreen() {
       {/* Input panel */}
       <div className="flex-1 flex flex-col border-r border-zinc-200 dark:border-zinc-800 min-w-0">
         <div className="flex items-center justify-between px-4 h-10 border-b border-zinc-200/60 dark:border-zinc-800/60 shrink-0">
-          <span className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono">
-            Entrada
-          </span>
+          <SectionLabel className="mb-0">Entrada</SectionLabel>
           {input && (
             <button
               onClick={() => {

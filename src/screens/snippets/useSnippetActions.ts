@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import type { ActionEntry } from "@/hooks/useApps";
+import { readClipboard } from "@/lib/api";
+import type { ActionEntry } from "@/types/launcher";
 import { useStoredList } from "@/hooks/useStoredList";
 import type { ActionGroup } from "@/extensions/actions";
 import { copyAndHide } from "@/extensions/actions";
@@ -28,7 +28,7 @@ export function uuidV4(): string {
 /** Expands placeholders, reading the clipboard only when the text needs it. */
 export async function renderSnippet(snippet: Pick<Snippet, "content">): Promise<string> {
   const clipboard = usesClipboard(snippet.content)
-    ? await invoke<string>("read_clipboard").catch((e) => {
+    ? await readClipboard().catch((e) => {
         console.warn("[snippets] could not read the clipboard:", e);
         return "";
       })

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { WINDOW_COMMANDS, applyWindowAction } from "./lib.windows";
+import { applyWindowAction } from "@/lib/api";
+import type { WindowAction } from "@/types/backend";
+import { WINDOW_COMMANDS } from "./lib.windows";
 
 export function WindowsScreen() {
   const [error, setError] = useState<string | null>(null);
 
-  const run = (action: (typeof WINDOW_COMMANDS)[number]["action"]) => {
+  const run = (action: WindowAction) => {
     setError(null);
     applyWindowAction(action).catch((e) => setError(String(e)));
   };

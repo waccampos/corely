@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { GhostButton, TextField } from "@/components/ui/field";
-import { Search, RotateCcw, X } from "@/icons";
-import type { FindResult, ProcessInfo } from "./useProcessActions";
+import { useExpiringState } from "@/hooks/useExpiringState";
+import { findProcesses, killProcess, topProcesses } from "@/lib/api";
+import type { ProcessInfo } from "@/types/backend";
+import { GhostButton, SearchField } from "@/components/ui/field";
+import { RotateCcw, X } from "@/icons";
 import { formatMemory } from "./useProcessActions";
 
 const TOP_LIMIT = 40;
@@ -23,10 +24,8 @@ export function ProcessesScreen() {
     const t = setTimeout(
       () => {
         const req = term
-          ? invoke<FindResult>("find_processes", { query: term, portsOnly: false }).then(
-              (r) => r?.processes ?? [],
-            )
-          : invoke<ProcessInfo[]>("top_processes", { limit: TOP_LIMIT });
+          ? findProcesses(term, false).then((r) => r?.processes ?? [])
+          : topProcesses(TOP_LIMIT);
         req
           .then((r) => {
             if (!stale) setList(r ?? []);
@@ -44,12 +43,7 @@ export function ProcessesScreen() {
   }, [filter, tick]);
 
   // Session-critical processes need a second click within a few seconds.
-  const [confirm, setConfirm] = useState<number | null>(null);
-  useEffect(() => {
-    if (confirm === null) return;
-    const t = setTimeout(() => setConfirm(null), 4000);
-    return () => clearTimeout(t);
-  }, [confirm]);
+  const [confirm, setConfirm] = useExpiringState<number>(4000);
 
   const kill = async (p: ProcessInfo, force: boolean) => {
     if (p.critical && confirm !== p.pid) {
@@ -59,7 +53,7 @@ export function ProcessesScreen() {
     }
     setConfirm(null);
     try {
-      await invoke("kill_process", { pid: p.pid, force });
+      await killProcess(p.pid, force);
       setError(null);
     } catch (e) {
       setError(`${p.name} (PID ${p.pid}): ${String(e)}`);
@@ -70,17 +64,14 @@ export function ProcessesScreen() {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="flex items-center gap-2 p-3 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
-        <div className="relative flex-1">
-          <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
-          <TextField
-            autoFocus
-            aria-label="Filtrar processos"
-            placeholder="Nome, PID ou porta…"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="pl-7"
-          />
-        </div>
+        <SearchField
+          wrapperClassName="flex-1"
+          autoFocus
+          aria-label="Filtrar processos"
+          placeholder="Nome, PID ou porta…"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
         <GhostButton aria-label="Atualizar" onClick={reload}>
           <RotateCcw size={13} />
         </GhostButton>

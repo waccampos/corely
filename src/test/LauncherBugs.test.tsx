@@ -1,20 +1,14 @@
+import { fold } from "@/lib/text";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { AppProvider } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
-import {
-  clipMatches,
-  expandQuery,
-  fold,
-  rank,
-  scoreText,
-  scoreWithSynonyms,
-} from "@/screens/launcher/search";
+import { clipMatches, expandQuery, rank, scoreText, scoreWithSynonyms } from "@/screens/launcher/search";
 
-const listeners: Record<string, () => void> = {};
+const listeners: Record<string, (e: { payload: unknown }) => void> = {};
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn((name: string, cb: () => void) => {
+  listen: vi.fn((name: string, cb: (e: { payload: unknown }) => void) => {
     listeners[name] = cb;
     return Promise.resolve(() => {});
   }),
@@ -263,7 +257,7 @@ describe("Launcher — correções do relatório", () => {
     );
     await vi.waitFor(() => expect(listeners["clipboard-updated"]).toBeTruthy());
     clip = [{ id: 2, type: "text", content: "corely-teste-um", timestamp: 0 }];
-    await act(async () => listeners["clipboard-updated"]());
+    await act(async () => listeners["clipboard-updated"]({ payload: null }));
     await user.type(search(), "corely-teste");
     expect(await screen.findByText("corely-teste-um")).toBeTruthy();
   });

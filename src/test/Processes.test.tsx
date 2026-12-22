@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AppProvider } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
 import { ProcessesScreen } from "@/screens/processes";
-import type { ProcessInfo } from "@/screens/processes/useProcessActions";
+import type { ProcessInfo } from "@/types/backend";
 import { formatMemory, mergeRows, parseProcessQuery } from "@/screens/processes/useProcessActions";
 
 const mockInvoke = invoke as ReturnType<typeof vi.fn>;

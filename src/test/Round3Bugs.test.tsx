@@ -150,7 +150,7 @@ describe("#43 script lento não esconde o Corely depois que a pessoa seguiu em f
 
 import { scoreWithSynonyms, rank } from "@/screens/launcher/search";
 import { ClipboardScreen } from "@/screens/clipboard";
-import { ShortcutRow } from "@/screens/settings/components/shortcutRow";
+import { ShortcutRow } from "@/screens/settings/components/ShortcutRow";
 
 describe("#44 sinônimo não casa no meio da palavra", () => {
   it("'bloquear' não traz Clocks; traz Bloquear tela", () => {

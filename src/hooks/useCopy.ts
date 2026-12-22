@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { writeClipboard } from "@/lib/api";
 import { useCallback, useState } from "react";
 
 export function useCopy() {
@@ -7,7 +7,7 @@ export function useCopy() {
 
   const copyText = useCallback(async (text: string) => {
     try {
-      await invoke("write_clipboard", { text });
+      await writeClipboard(text);
     } catch {
       navigator.clipboard.writeText(text).catch(() => {});
     }

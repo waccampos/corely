@@ -1,8 +1,8 @@
-import { useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useCallback, useEffect } from "react";
 import { autoHideSuspended } from "@/lib/autoHide";
 import { noteUserActivity } from "@/screens/scripts/lib.scripts";
-import { listen } from "@tauri-apps/api/event";
+import { useTauriEvent } from "@/hooks/useTauriEvent";
+import { hideWindow } from "@/lib/api";
 import type { Screen } from "@/context/AppContext";
 import { AppProvider, useApp } from "@/context/AppContext";
 import { Titlebar } from "@/components/Titlebar";
@@ -38,14 +38,13 @@ function AppShell() {
   const { theme, transparency, transparencyAmount, closeOnBlur, screen, setScreen } = useApp();
 
   // Global "Histórico do Clipboard" shortcut (and others) ask for a screen.
-  useEffect(() => {
-    const off = listen<string>("corely://navigate", (e) => {
-      if (e.payload in SCREENS) setScreen(e.payload as Screen);
-    }).catch(() => () => {});
-    return () => {
-      off.then((fn) => fn());
-    };
-  }, [setScreen]);
+  const navigate = useCallback(
+    (target: string) => {
+      if (target in SCREENS) setScreen(target as Screen);
+    },
+    [setScreen],
+  );
+  useTauriEvent("corely://navigate", navigate);
 
   // A slow script finishing after the user moved on must not hide Corely.
   useEffect(() => noteUserActivity(), [screen]);
@@ -65,7 +64,7 @@ function AppShell() {
   useEffect(() => {
     if (!closeOnBlur) return;
     const handler = () => {
-      if (!autoHideSuspended()) invoke("hide_window");
+      if (!autoHideSuspended()) hideWindow();
     };
     window.addEventListener("blur", handler);
     return () => window.removeEventListener("blur", handler);

@@ -25,11 +25,6 @@ export const ACCENT_PRESETS: AccentPreset[] = [
   { label: "Âmbar", dark: "#eab308", light: "#a16207" },
 ];
 
-export interface Shortcut {
-  action: string;
-  keys: string[];
-}
-
 export const EXTENSIONS_DATA: Extension[] = [
   {
     id: 1,

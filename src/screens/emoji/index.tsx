@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useCopy } from "@/hooks/useCopy";
-import { TextField } from "@/components/ui/field";
-import { Search } from "@/icons";
+import { SectionLabel, SearchField } from "@/components/ui/field";
 import type { Emoji } from "./lib.emoji";
 import { searchEmojis } from "./lib.emoji";
 import { copyEmoji, loadRecent, rememberEmoji, useEmojiIndex } from "./useEmojiActions";
@@ -54,21 +53,17 @@ export function EmojiScreen() {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
-        <div className="relative">
-          <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
-          <TextField
-            autoFocus
-            aria-label="Buscar emoji"
-            placeholder="Buscar emoji em português ou inglês… (Enter copia o primeiro e fecha)"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.nativeEvent.isComposing || !firstVisible) return;
-              copyEmoji(firstVisible.emoji).catch((err) => setCopyError(`Falha ao copiar: ${String(err)}`));
-            }}
-            className="pl-7"
-          />
-        </div>
+        <SearchField
+          autoFocus
+          aria-label="Buscar emoji"
+          placeholder="Buscar emoji em português ou inglês… (Enter copia o primeiro e fecha)"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.nativeEvent.isComposing || !firstVisible) return;
+            copyEmoji(firstVisible.emoji).catch((err) => setCopyError(`Falha ao copiar: ${String(err)}`));
+          }}
+        />
       </div>
 
       <div className="flex-1 overflow-y-auto p-3" onMouseLeave={() => setHovered(null)}>
@@ -80,13 +75,9 @@ export function EmojiScreen() {
         )}
         {recentEmojis.length > 0 && (
           <>
-            <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono mb-1">
-              Recentes
-            </div>
+            <SectionLabel className="mb-1">Recentes</SectionLabel>
             <div className="flex flex-wrap mb-3">{recentEmojis.map((e) => cell(e, "r-"))}</div>
-            <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono mb-1">
-              Todos
-            </div>
+            <SectionLabel className="mb-1">Todos</SectionLabel>
           </>
         )}
         {list && results.length === 0 && (

@@ -1,3 +1,5 @@
+import { fold } from "@/lib/text";
+
 export interface Emoji {
   emoji: string;
   /** Portuguese name, e.g. "coração vermelho". */
@@ -26,14 +28,6 @@ const COMPONENT_GROUP = 2;
 
 export const RECENT_KEY = "corely-emoji-recent";
 export const MAX_RECENT = 24;
-
-export function fold(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .trim();
-}
 
 /** Joins the Portuguese and English datasets by hexcode. */
 export function buildIndex(pt: CompactEmoji[], en: CompactEmoji[]): Emoji[] {

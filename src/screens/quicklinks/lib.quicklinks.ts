@@ -1,3 +1,6 @@
+import { hasStringFields } from "@/hooks/useStoredList";
+import { normalizeKeyword } from "@/lib/text";
+
 export interface Quicklink {
   id: string;
   /** Typed before the search term: "g gatos". */
@@ -6,8 +9,6 @@ export interface Quicklink {
   /** URL with an optional `{query}` placeholder. */
   url: string;
 }
-
-import { hasStringFields } from "@/hooks/useStoredList";
 
 export const QUICKLINKS_KEY = "corely-quicklinks";
 
@@ -56,10 +57,6 @@ export function buildUrl(link: Quicklink, term: string): string {
   } catch {
     return "";
   }
-}
-
-export function normalizeKeyword(keyword: string): string {
-  return keyword.trim().toLowerCase().replace(/\s+/g, "");
 }
 
 export function sanitizeQuicklink(raw: unknown): Quicklink | null {

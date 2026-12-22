@@ -1,22 +1,21 @@
 import { useState, useCallback } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { pickScreenColor } from "@/lib/api";
 import { suspendAutoHide } from "@/lib/autoHide";
 
 import { useCopy } from "@/hooks/useCopy";
 import { Copy, Check } from "@/icons";
-import { cn } from "@/common/utils";
+import { SectionLabel } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 
-import { hexToRgb, rgbToHsl } from "./lib.colorpicker";
-import { RECENT_KEY } from "./types.colorpicker";
+import { hexToRgb, isHexColor, rgbToHsl } from "./lib.colorpicker";
 
+const RECENT_KEY = "corely-recent-colors";
 const CURRENT_KEY = "corely-color-current";
 
 function loadRecent(): string[] {
   try {
     const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
-    return Array.isArray(raw)
-      ? raw.filter((c): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c))
-      : [];
+    return Array.isArray(raw) ? raw.filter((c): c is string => typeof c === "string" && isHexColor(c)) : [];
   } catch {
     return [];
   }
@@ -24,7 +23,7 @@ function loadRecent(): string[] {
 
 function loadCurrent(): string {
   const c = localStorage.getItem(CURRENT_KEY);
-  return c && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : "#00e676";
+  return c && isHexColor(c) ? c.toLowerCase() : "#00e676";
 }
 
 export function ColorPickerScreen() {
@@ -72,7 +71,7 @@ export function ColorPickerScreen() {
     setPickError(null);
     setPicking(true);
     try {
-      const c = await invoke<string | null>("pick_screen_color");
+      const c = await pickScreenColor();
       if (c) applyColor(c);
     } catch (e) {
       setPickError(String(e));
@@ -128,10 +127,10 @@ export function ColorPickerScreen() {
           onChange={(e) => {
             const v = e.target.value;
             setHexInput(v);
-            if (/^#[0-9a-fA-F]{6}$/.test(v)) setColor(v.toLowerCase());
+            if (isHexColor(v)) setColor(v.toLowerCase());
           }}
           onBlur={() => {
-            if (/^#[0-9a-fA-F]{6}$/.test(hexInput)) commitColor(hexInput.toLowerCase());
+            if (isHexColor(hexInput)) commitColor(hexInput.toLowerCase());
             else setHexInput(color.toUpperCase());
           }}
           className="w-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-sm font-mono text-center uppercase text-zinc-800 dark:text-zinc-100 outline-none focus:border-[var(--accent-border)] tracking-widest"
@@ -139,9 +138,7 @@ export function ColorPickerScreen() {
 
         {recent.length > 0 && (
           <div>
-            <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono mb-2">
-              Recentes
-            </div>
+            <SectionLabel>Recentes</SectionLabel>
             <div className="flex flex-wrap gap-1.5">
               {recent.map((c) => (
                 <button
@@ -159,9 +156,7 @@ export function ColorPickerScreen() {
 
       {/* Right panel */}
       <div className="flex-1 p-5 flex flex-col gap-3 min-w-0">
-        <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono">
-          Formatos
-        </div>
+        <SectionLabel className="mb-0">Formatos</SectionLabel>
 
         {formats.map(({ label, value }) => (
           <div

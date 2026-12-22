@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ActionEntry } from "@/hooks/useApps";
+import type { ActionEntry } from "@/types/launcher";
 import type { ActionGroup } from "@/extensions/actions";
 import { copyAndHide, splitKeyword } from "@/extensions/actions";
 import type { Emoji } from "./lib.emoji";

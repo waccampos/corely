@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { normalizeKeyword } from "@/lib/text";
+import { useState } from "react";
+import { useExpiringState } from "@/hooks/useExpiringState";
 import { Kbd } from "@/components/ui/kbd";
 import { GhostButton, PrimaryButton, SectionLabel, TextField } from "@/components/ui/field";
 import { Plus, Trash2, RotateCcw, ChevronRight, Pencil } from "@/icons";
 import { openAndHide, useQuicklinks } from "./useQuicklinkActions";
 import type { Quicklink } from "./lib.quicklinks";
-import { DEFAULT_QUICKLINKS, buildUrl, normalizeKeyword, validateQuicklink } from "./lib.quicklinks";
+import { DEFAULT_QUICKLINKS, buildUrl, validateQuicklink } from "./lib.quicklinks";
 
 const EMPTY = { keyword: "", name: "", url: "" };
 
@@ -13,13 +15,7 @@ export function QuicklinksScreen() {
   const [draft, setDraft] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
   // Restoring defaults wipes custom links: require a second click.
-  const [confirmReset, setConfirmReset] = useState(false);
-
-  useEffect(() => {
-    if (!confirmReset) return;
-    const t = setTimeout(() => setConfirmReset(false), 3000);
-    return () => clearTimeout(t);
-  }, [confirmReset]);
+  const [confirmReset, setConfirmReset] = useExpiringState<true>(3000);
 
   /** Quicklink being edited in the form (null: the form adds a new one). */
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -171,7 +167,7 @@ export function QuicklinksScreen() {
               return;
             }
             setLinks(DEFAULT_QUICKLINKS);
-            setConfirmReset(false);
+            setConfirmReset(null);
           }}
           className={confirmReset ? "text-red-500 hover:text-red-500" : undefined}
         >

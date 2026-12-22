@@ -1,7 +1,8 @@
 import { useMemo } from "react";
-import type { ActionEntry } from "@/hooks/useApps";
+import type { ActionEntry } from "@/types/launcher";
 import type { ActionGroup } from "@/extensions/actions";
-import { applyWindowAction, matchWindowCommands } from "./lib.windows";
+import { applyWindowAction } from "@/lib/api";
+import { matchWindowCommands } from "./lib.windows";
 
 export function useWindowActions(query: string, enabled = true): ActionGroup[] {
   return useMemo(() => {

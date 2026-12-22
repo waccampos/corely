@@ -1,8 +1,9 @@
 import { useState, useCallback } from "react";
 
-import { invoke } from "@tauri-apps/api/core";
+import { writeSecretClipboard } from "@/lib/api";
 import { Copy, Check, RotateCcw, Eye, EyeOff } from "@/icons";
-import { cn } from "@/common/utils";
+import { SectionLabel } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 
 import { generate, getStrength } from "./lib.password";
 import type { PasswordOpts } from "./types.password";
@@ -24,7 +25,7 @@ export function PasswordScreen() {
   const [copied, setCopied] = useState(false);
   const copyPassword = async () => {
     try {
-      await invoke("write_secret_clipboard", { text: password });
+      await writeSecretClipboard(password);
     } catch {
       return;
     }
@@ -42,9 +43,7 @@ export function PasswordScreen() {
       <div className="w-64 border-r border-zinc-200 dark:border-zinc-800 p-5 flex flex-col gap-5 shrink-0">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono">
-              Comprimento
-            </span>
+            <SectionLabel className="mb-0">Comprimento</SectionLabel>
             <span className="text-sm font-bold font-mono text-zinc-800 dark:text-zinc-100">{length}</span>
           </div>
           <input
@@ -62,9 +61,7 @@ export function PasswordScreen() {
         </div>
 
         <div>
-          <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono mb-2">
-            Caracteres
-          </div>
+          <SectionLabel>Caracteres</SectionLabel>
           <div className="grid grid-cols-2 gap-1.5">
             <Toggle
               label="A–Z"
@@ -99,9 +96,7 @@ export function PasswordScreen() {
 
       {/* Right: output */}
       <div className="flex-1 p-5 flex flex-col gap-4 min-w-0">
-        <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono">
-          Senha gerada
-        </div>
+        <SectionLabel className="mb-0">Senha gerada</SectionLabel>
 
         <div className="flex items-start gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 px-4 py-4">
           <span
@@ -123,9 +118,7 @@ export function PasswordScreen() {
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono">
-              Força
-            </span>
+            <SectionLabel className="mb-0">Força</SectionLabel>
             <span className="text-xs font-medium" style={{ color: strength.color }}>
               {strength.label}
             </span>

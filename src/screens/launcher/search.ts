@@ -1,12 +1,4 @@
-/** Lowercase, no accents, single spaces. */
-export function fold(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, " ");
-}
+import { fold } from "@/lib/text";
 
 /**
  * Portuguese ↔ English words people type for common apps and actions. A

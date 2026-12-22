@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Extension } from "@/data";
 import { ACCENT_PRESETS, EXTENSIONS_DATA } from "@/data";
+import { usePersistedState } from "@/hooks/usePersistedState";
 import { check } from "@tauri-apps/plugin-updater";
 
 export type Screen =
@@ -60,40 +61,22 @@ export function resolveAccent(choice: string, theme: Theme): string {
   return preset ? preset[theme] : choice;
 }
 
-function persist<T>(key: string, setter: (v: T) => void) {
-  return (v: T) => {
-    localStorage.setItem(key, String(v));
-    setter(v);
-  };
-}
-
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(
-    () => (localStorage.getItem("corely-theme") as Theme) || "dark",
-  );
-  const [accentChoice, setAccentState] = useState(() => localStorage.getItem("corely-accent") || "#00e676");
+  const [theme, setTheme] = usePersistedState<Theme>("corely-theme", "dark");
+  const [accentChoice, setAccent] = usePersistedState<string>("corely-accent", "#00e676");
   const accent = resolveAccent(accentChoice, theme);
-  const [animations, setAnimationsState] = useState(
-    () => localStorage.getItem("corely-animations") !== "false",
+  const [animations, setAnimations] = usePersistedState<boolean>("corely-animations", true);
+  const [compact, setCompact] = usePersistedState<boolean>("corely-compact", false);
+  const [showIcons, setShowIcons] = usePersistedState<boolean>("corely-icons", true);
+  const [transparency, setTransparency] = usePersistedState<boolean>("corely-transparency", true);
+  const [transparencyAmount, setTransparencyAmount] = usePersistedState<number>(
+    "corely-transparency-amount",
+    75,
   );
-  const [compact, setCompactState] = useState(() => localStorage.getItem("corely-compact") === "true");
-  const [showIcons, setShowIconsState] = useState(() => localStorage.getItem("corely-icons") !== "false");
-  const [transparency, setTransparencyState] = useState(
-    () => localStorage.getItem("corely-transparency") !== "false",
-  );
-  const [transparencyAmount, setTransparencyAmountState] = useState(() =>
-    Number(localStorage.getItem("corely-transparency-amount") || 75),
-  );
-  const [closeOnBlur, setCloseOnBlurState] = useState(
-    () => localStorage.getItem("corely-close-on-blur") !== "false",
-  );
-  const [fileSearch, setFileSearchState] = useState(
-    () => localStorage.getItem("corely-file-search") !== "false",
-  );
-  const [maxResults, setMaxResultsState] = useState(() =>
-    Number(localStorage.getItem("corely-max-results") || 8),
-  );
-  const [screen, setScreenState] = useState<Screen>("launcher");
+  const [closeOnBlur, setCloseOnBlur] = usePersistedState<boolean>("corely-close-on-blur", true);
+  const [fileSearch, setFileSearch] = usePersistedState<boolean>("corely-file-search", true);
+  const [maxResults, setMaxResults] = usePersistedState<number>("corely-max-results", 8);
+  const [screen, setScreen] = useState<Screen>("launcher");
   const [exts, setExtsState] = useState<Extension[]>(() => {
     try {
       const saved = localStorage.getItem("corely-exts");
@@ -158,28 +141,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider
       value={{
         theme,
-        setTheme: persist("corely-theme", setThemeState),
+        setTheme,
         accent,
         accentChoice,
-        setAccent: persist("corely-accent", setAccentState),
+        setAccent,
         animations,
-        setAnimations: persist("corely-animations", setAnimationsState),
+        setAnimations,
         compact,
-        setCompact: persist("corely-compact", setCompactState),
+        setCompact,
         showIcons,
-        setShowIcons: persist("corely-icons", setShowIconsState),
+        setShowIcons,
         transparency,
-        setTransparency: persist("corely-transparency", setTransparencyState),
+        setTransparency,
         transparencyAmount,
-        setTransparencyAmount: persist("corely-transparency-amount", setTransparencyAmountState),
+        setTransparencyAmount,
         closeOnBlur,
-        setCloseOnBlur: persist("corely-close-on-blur", setCloseOnBlurState),
+        setCloseOnBlur,
         fileSearch,
-        setFileSearch: persist("corely-file-search", setFileSearchState),
+        setFileSearch,
         maxResults,
-        setMaxResults: persist("corely-max-results", setMaxResultsState),
+        setMaxResults,
         screen,
-        setScreen: setScreenState,
+        setScreen,
         exts,
         toggleExt,
         updateAvailable,

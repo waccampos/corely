@@ -5,7 +5,7 @@ import { AppProvider, useApp } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
 import { ScriptsScreen } from "@/screens/scripts";
 import { QuicklinksScreen } from "@/screens/quicklinks";
-import type { ScriptInfo, ScriptOutput } from "@/screens/scripts/lib.scripts";
+import type { ScriptInfo, ScriptOutput } from "@/types/backend";
 
 const mockInvoke = invoke as ReturnType<typeof vi.fn>;
 const script = (title: string, extra: Partial<ScriptInfo> = {}): ScriptInfo => ({

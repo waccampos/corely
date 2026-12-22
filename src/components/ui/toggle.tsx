@@ -1,4 +1,4 @@
-import { cn } from "@/common/utils";
+import { cn } from "@/lib/utils";
 
 export function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: () => void }) {
   return (

@@ -21,6 +21,17 @@ export default tseslint.config(
     },
   },
   {
+    // Every Tauri command goes through the typed wrappers in src/lib/api.ts.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/api.ts", "src/test/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "@tauri-apps/api/core", importNames: ["invoke"], message: "Use @/lib/api." }] },
+      ],
+    },
+  },
+  {
     files: ["src/test/**"],
     languageOptions: { globals: globals.vitest },
     rules: { "@typescript-eslint/no-explicit-any": "off" },

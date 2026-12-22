@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import type { CalcResult } from "./backend";
 
 export interface AppEntry {
   type: "app";
@@ -49,17 +48,6 @@ export interface ClipboardEntry {
   content: string;
 }
 
-export type CalcKind = "math" | "currency" | "date" | "time" | "color" | "error";
-
-/** Shape returned by the `calculate` Tauri command. */
-export interface CalcResult {
-  expression: string;
-  value: string;
-  detail: string | null;
-  kind: CalcKind;
-  color: string | null;
-}
-
 export interface CalculatorEntry extends CalcResult {
   type: "calculator";
   id: string;
@@ -80,16 +68,3 @@ export interface ActionEntry {
 
 export type LauncherItem =
   ActionEntry | AppEntry | SystemEntry | FileEntry | ExtensionEntry | ClipboardEntry | CalculatorEntry;
-
-export function useApps() {
-  const [apps, setApps] = useState<LauncherItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    invoke<LauncherItem[]>("get_items")
-      .then(setApps)
-      .finally(() => setLoading(false));
-  }, []);
-
-  return { apps, loading };
-}

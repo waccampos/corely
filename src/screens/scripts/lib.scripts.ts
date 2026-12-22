@@ -1,34 +1,11 @@
-import { invoke } from "@tauri-apps/api/core";
-
-export type ScriptMode = "silent" | "output" | "copy";
-
-export interface ScriptInfo {
-  path: string;
-  fileName: string;
-  title: string;
-  description: string | null;
-  icon: string | null;
-  mode: ScriptMode;
-  /** Placeholder for the single argument, when the script takes one. */
-  argument: string | null;
-}
-
-export interface ScriptOutput {
-  stdout: string;
-  stderr: string;
-  code: number | null;
-  timedOut: boolean;
-}
+import { fold } from "@/lib/text";
+import type { ScriptInfo, ScriptOutput } from "@/types/backend";
 
 export interface ScriptRun {
   script: ScriptInfo;
   argument: string | null;
   output: ScriptOutput;
 }
-
-export const listScripts = () => invoke<ScriptInfo[]>("list_scripts");
-export const runScript = (script: ScriptInfo, argument: string | null) =>
-  invoke<ScriptOutput>("run_script", { path: script.path, argument });
 
 export const succeeded = (o: ScriptOutput) => !o.timedOut && o.code === 0;
 
@@ -37,16 +14,6 @@ export function failureMessage(script: ScriptInfo, o: ScriptOutput): string {
   if (o.timedOut) return `${script.title}: tempo esgotado (30 s)`;
   const detail = o.stderr.trim().split("\n").pop() || o.stdout.trim().split("\n").pop() || "";
   return `${script.title} saiu com código ${o.code ?? "?"}${detail ? `: ${detail}` : ""}`;
-}
-
-/** Lowercase, no accents, single spaces. */
-function fold(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, " ");
 }
 
 export interface ScriptMatch {

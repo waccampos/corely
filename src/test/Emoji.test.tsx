@@ -1,17 +1,11 @@
+import { fold } from "@/lib/text";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { AppProvider } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
 import { EmojiScreen } from "@/screens/emoji";
-import {
-  buildIndex,
-  fold,
-  loadEmojis,
-  pushRecent,
-  searchEmojis,
-  MAX_RECENT,
-} from "@/screens/emoji/lib.emoji";
+import { buildIndex, loadEmojis, pushRecent, searchEmojis, MAX_RECENT } from "@/screens/emoji/lib.emoji";
 import { parseEmojiQuery } from "@/screens/emoji/useEmojiActions";
 
 const mockInvoke = invoke as ReturnType<typeof vi.fn>;

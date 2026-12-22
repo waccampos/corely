@@ -1,3 +1,5 @@
+export const isHexColor = (s: string) => /^#[0-9a-f]{6}$/i.test(s);
+
 export function hexToRgb(hex: string) {
   const m = /^#([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   return m ? { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) } : null;

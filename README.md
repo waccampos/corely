@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/Tauri-v2-orange?style=flat-square" alt="Tauri v2" />
   <img src="https://img.shields.io/badge/Rust-1.75+-brown?style=flat-square" alt="Rust" />
   <img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square" alt="React 19" />
-  <img src="https://img.shields.io/badge/versão-1.3.0-green?style=flat-square" alt="v1.3.0" />
+  <img src="https://img.shields.io/badge/versão-1.4.0-green?style=flat-square" alt="v1.4.0" />
 </div>
 
 ---

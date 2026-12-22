@@ -84,7 +84,12 @@ pub fn usable_area(monitor: &Rect, workareas: &[Rect]) -> Rect {
 /// Grows a visible rectangle by an invisible margin (the shadow of GTK
 /// client-side-decorated windows, `_GTK_FRAME_EXTENTS`).
 pub fn grow(r: &Rect, e: &Extents) -> Rect {
-    Rect::new(r.x - e.left as i32, r.y - e.top as i32, r.w + e.left + e.right, r.h + e.top + e.bottom)
+    Rect::new(
+        r.x - e.left as i32,
+        r.y - e.top as i32,
+        r.w + e.left + e.right,
+        r.h + e.top + e.bottom,
+    )
 }
 
 /// The visible part of a rectangle that includes an invisible margin.
@@ -123,7 +128,12 @@ pub fn target(action: Action, area: &Rect, current: &Rect) -> Rect {
 }
 
 fn centered(area: &Rect, w: u32, h: u32) -> Rect {
-    Rect::new(area.x + ((area.w - w) / 2) as i32, area.y + ((area.h - h) / 2) as i32, w, h)
+    Rect::new(
+        area.x + ((area.w - w) / 2) as i32,
+        area.y + ((area.h - h) / 2) as i32,
+        w,
+        h,
+    )
 }
 
 /// Frame extents (left, right, top, bottom) from `_NET_FRAME_EXTENTS`.
@@ -170,7 +180,10 @@ mod tests {
     #[test]
     fn quarters() {
         assert_eq!(target(Action::TopLeft, &AREA, &WIN), Rect::new(0, 32, 960, 524));
-        assert_eq!(target(Action::BottomRight, &AREA, &WIN), Rect::new(960, 556, 961, 524));
+        assert_eq!(
+            target(Action::BottomRight, &AREA, &WIN),
+            Rect::new(960, 556, 961, 524)
+        );
     }
 
     #[test]
@@ -191,8 +204,14 @@ mod tests {
     fn picks_the_monitor_with_most_of_the_window() {
         let left = Rect::new(0, 0, 1920, 1080);
         let right = Rect::new(1920, 0, 2560, 1440);
-        assert_eq!(pick_monitor(&[left, right], &Rect::new(1800, 100, 800, 600)), Some(right));
-        assert_eq!(pick_monitor(&[left, right], &Rect::new(1500, 100, 800, 600)), Some(left));
+        assert_eq!(
+            pick_monitor(&[left, right], &Rect::new(1800, 100, 800, 600)),
+            Some(right)
+        );
+        assert_eq!(
+            pick_monitor(&[left, right], &Rect::new(1500, 100, 800, 600)),
+            Some(left)
+        );
         // Off-screen window: still returns a monitor.
         assert!(pick_monitor(&[left, right], &Rect::new(-5000, 0, 10, 10)).is_some());
         assert_eq!(pick_monitor(&[], &WIN), None);
@@ -219,7 +238,12 @@ mod tests {
 
     #[test]
     fn csd_shadow_margin() {
-        let e = Extents { left: 20, right: 20, top: 15, bottom: 25 };
+        let e = Extents {
+            left: 20,
+            right: 20,
+            top: 15,
+            bottom: 25,
+        };
         let visible = Rect::new(0, 32, 960, 1048);
         let x = grow(&visible, &e);
         assert_eq!(x, Rect::new(-20, 17, 1000, 1088));
@@ -235,8 +259,16 @@ mod tests {
 
     #[test]
     fn client_size_excludes_decorations() {
-        let ext = Extents { left: 1, right: 1, top: 37, bottom: 1 };
-        assert_eq!(client_request(&Rect::new(0, 32, 960, 1048), &ext), Rect::new(0, 32, 958, 1010));
+        let ext = Extents {
+            left: 1,
+            right: 1,
+            top: 37,
+            bottom: 1,
+        };
+        assert_eq!(
+            client_request(&Rect::new(0, 32, 960, 1048), &ext),
+            Rect::new(0, 32, 958, 1010)
+        );
         assert_eq!(client_request(&Rect::new(0, 0, 1, 1), &ext).w, 1);
     }
 

@@ -36,7 +36,11 @@ pub fn format_number(value: f64, decimals: usize, comma_decimal: bool) -> String
         }
         grouped.push(ch);
     }
-    let sign = if value < 0.0 && value.abs() >= 0.5 * 10f64.powi(-(decimals as i32)) { "-" } else { "" };
+    let sign = if value < 0.0 && value.abs() >= 0.5 * 10f64.powi(-(decimals as i32)) {
+        "-"
+    } else {
+        ""
+    };
     if frac_part.is_empty() {
         format!("{sign}{grouped}")
     } else {

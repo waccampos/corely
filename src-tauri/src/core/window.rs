@@ -36,7 +36,10 @@ pub fn hide<R: Runtime>(handle: &AppHandle<R>) {
 /// Corely for an instant: with "Fechar ao perder foco" it hides itself just
 /// before the shortcut arrives. A hide this recent means "it was open".
 fn hidden_just_now() -> bool {
-    LAST_HIDE.lock().unwrap().is_some_and(|t| t.elapsed() < Duration::from_millis(300))
+    LAST_HIDE
+        .lock()
+        .unwrap()
+        .is_some_and(|t| t.elapsed() < Duration::from_millis(300))
 }
 
 /// Shortcut behaviour: close when the launcher is open, otherwise show it.
@@ -197,12 +200,7 @@ fn focus_x11_inner() -> Option<()> {
     let (conn, screen_num) = RustConnection::connect(None).ok()?;
     let root = conn.setup().roots[screen_num].root;
 
-    let net_wm_pid = conn
-        .intern_atom(false, b"_NET_WM_PID")
-        .ok()?
-        .reply()
-        .ok()?
-        .atom;
+    let net_wm_pid = conn.intern_atom(false, b"_NET_WM_PID").ok()?.reply().ok()?.atom;
     let net_active_window = conn
         .intern_atom(false, b"_NET_ACTIVE_WINDOW")
         .ok()?

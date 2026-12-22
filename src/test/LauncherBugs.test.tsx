@@ -3,7 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { invoke } from "@tauri-apps/api/core";
 import { AppProvider } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
-import { clipMatches, expandQuery, fold, rank, scoreText, scoreWithSynonyms } from "@/screens/launcher/search";
+import {
+  clipMatches,
+  expandQuery,
+  fold,
+  rank,
+  scoreText,
+  scoreWithSynonyms,
+} from "@/screens/launcher/search";
 
 const listeners: Record<string, () => void> = {};
 vi.mock("@tauri-apps/api/event", () => ({
@@ -16,10 +23,24 @@ vi.mock("@tauri-apps/api/event", () => ({
 const mockInvoke = invoke as ReturnType<typeof vi.fn>;
 
 const app = (name: string, extra: Record<string, unknown> = {}) => ({
-  type: "app", id: name, name, exec: name.toLowerCase(), icon: null, description: null, keywords: [], ...extra,
+  type: "app",
+  id: name,
+  name,
+  exec: name.toLowerCase(),
+  icon: null,
+  description: null,
+  keywords: [],
+  ...extra,
 });
 const sys = (id: string, name: string, confirm = false, keywords: string[] = []) => ({
-  type: "system", id, name, exec: `cmd ${id}`, icon: null, description: null, keywords, confirm,
+  type: "system",
+  id,
+  name,
+  exec: `cmd ${id}`,
+  icon: null,
+  description: null,
+  keywords,
+  confirm,
 });
 
 let items: unknown[];
@@ -36,12 +57,18 @@ beforeEach(() => {
   mockInvoke.mockReset();
   mockInvoke.mockImplementation((cmd: string) => {
     switch (cmd) {
-      case "get_items": return Promise.resolve(items);
-      case "search_files": return Promise.resolve(files);
-      case "get_clipboard_history": return Promise.resolve(clip);
-      case "calculate": return Promise.resolve(calc);
-      case "open_path": return Promise.resolve(null);
-      default: return Promise.resolve(null);
+      case "get_items":
+        return Promise.resolve(items);
+      case "search_files":
+        return Promise.resolve(files);
+      case "get_clipboard_history":
+        return Promise.resolve(clip);
+      case "calculate":
+        return Promise.resolve(calc);
+      case "open_path":
+        return Promise.resolve(null);
+      default:
+        return Promise.resolve(null);
     }
   });
 });
@@ -61,7 +88,11 @@ describe("search helpers", () => {
     expect(scoreText("calc", "GNOME Thing", ["Calculator"])).toBe(3);
     expect(scoreText("ass", "1Password")).toBe(4);
     expect(scoreText("as", "1Password")).toBeNull();
-    const ranked = rank(["1Password", "Ask", "Mark As Read"], (n) => scoreText("as", n), (n) => n);
+    const ranked = rank(
+      ["1Password", "Ask", "Mark As Read"],
+      (n) => scoreText("as", n),
+      (n) => n,
+    );
     expect(ranked).toEqual(["Ask", "Mark As Read"]);
   });
 
@@ -81,9 +112,15 @@ describe("search helpers", () => {
 
 describe("Launcher — correções do relatório", () => {
   it("#1 arquivo abre com o programa padrão (open_path), nunca é executado", async () => {
-    files = [{ type: "file", id: "/h/zebraexec.sh", name: "zebraexec.sh", path: "/h/zebraexec.sh", isDir: false }];
+    files = [
+      { type: "file", id: "/h/zebraexec.sh", name: "zebraexec.sh", path: "/h/zebraexec.sh", isDir: false },
+    ];
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "zebraexec");
     await screen.findByText("zebraexec.sh", {}, { timeout: 2000 });
     expect(screen.getByText("abrir arquivo")).toBeTruthy();
@@ -96,12 +133,18 @@ describe("Launcher — correções do relatório", () => {
   it("#1 falha ao abrir mostra erro e não esconde", async () => {
     files = [{ type: "file", id: "/h/a b.txt", name: "a b.txt", path: "/h/a b.txt", isDir: false }];
     mockInvoke.mockImplementation((cmd: string) =>
-      cmd === "search_files" ? Promise.resolve(files)
-        : cmd === "open_path" ? Promise.reject("Não foi possível abrir a b.txt")
-        : Promise.resolve(cmd === "get_items" || cmd === "get_clipboard_history" ? [] : null)
+      cmd === "search_files"
+        ? Promise.resolve(files)
+        : cmd === "open_path"
+          ? Promise.reject("Não foi possível abrir a b.txt")
+          : Promise.resolve(cmd === "get_items" || cmd === "get_clipboard_history" ? [] : null),
     );
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "a b");
     await screen.findByText("a b.txt", {}, { timeout: 2000 });
     await user.keyboard("{Enter}");
@@ -112,7 +155,11 @@ describe("Launcher — correções do relatório", () => {
   it("#2 desligar pede confirmação e limpa a busca depois", async () => {
     items = [sys("system.shutdown", "Desligar", true)];
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "desligar");
     await screen.findByText("Desligar");
     await user.keyboard("{Enter}");
@@ -120,14 +167,21 @@ describe("Launcher — correções do relatório", () => {
     expect(screen.getByText(/Pressione Enter de novo para confirmar/)).toBeTruthy();
     expect(screen.getByText("confirmar")).toBeTruthy();
     await user.keyboard("{Enter}");
-    expect(mockInvoke).toHaveBeenCalledWith("launch_app", { id: "system.shutdown", exec: "cmd system.shutdown" });
+    expect(mockInvoke).toHaveBeenCalledWith("launch_app", {
+      id: "system.shutdown",
+      exec: "cmd system.shutdown",
+    });
     expect(search().value).toBe("");
   });
 
   it("#2 a confirmação se perde ao mudar a busca", async () => {
     items = [sys("system.reboot", "Reiniciar", true)];
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "reinic");
     await screen.findByText("Reiniciar");
     await user.keyboard("{Enter}");
@@ -138,9 +192,20 @@ describe("Launcher — correções do relatório", () => {
 
   it("#11 clipboard fica depois das ações e não casa no meio de texto longo", async () => {
     items = [app("Calculator")];
-    clip = [{ id: 1, type: "text", content: "Um briefing longo que fala de calculadora e canto superior", timestamp: 0 }];
+    clip = [
+      {
+        id: 1,
+        type: "text",
+        content: "Um briefing longo que fala de calculadora e canto superior",
+        timestamp: 0,
+      },
+    ];
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "calculadora");
     const calcRow = await screen.findByText("Calculator");
     const clipRow = await screen.findByText(/Um briefing longo/);
@@ -158,7 +223,11 @@ describe("Launcher — correções do relatório", () => {
       sys("system.lock", "Bloquear tela", false, ["lock"]),
     ];
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     for (const [q, expected] of [
       ["calculadora", "Calculator"],
       ["shutdown", "Desligar"],
@@ -175,7 +244,11 @@ describe("Launcher — correções do relatório", () => {
 
   it("#14 'tr' não traz Janelas pela descrição", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "tr");
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText("Janelas")).toBeNull();
@@ -183,7 +256,11 @@ describe("Launcher — correções do relatório", () => {
 
   it("#15 item copiado depois de abrir aparece na busca", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await vi.waitFor(() => expect(listeners["clipboard-updated"]).toBeTruthy());
     clip = [{ id: 2, type: "text", content: "corely-teste-um", timestamp: 0 }];
     await act(async () => listeners["clipboard-updated"]());
@@ -192,9 +269,19 @@ describe("Launcher — correções do relatório", () => {
   });
 
   it("#29 divisão por zero mostra a mensagem e Enter não copia", async () => {
-    calc = { expression: "1/0", value: "Não é possível dividir por zero", detail: null, kind: "error", color: null };
+    calc = {
+      expression: "1/0",
+      value: "Não é possível dividir por zero",
+      detail: null,
+      kind: "error",
+      color: null,
+    };
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "1/0");
     expect(await screen.findByText("Não é possível dividir por zero")).toBeTruthy();
     await user.keyboard("{Enter}");
@@ -205,14 +292,21 @@ describe("Launcher — correções do relatório", () => {
     items = [app("Ask")];
     files = [{ type: "file", id: "/x", name: "zzz.txt", path: "/x", isDir: false }];
     mockInvoke.mockImplementation((cmd: string) =>
-      cmd === "get_items" ? Promise.resolve(items)
-        : cmd === "search_files" ? Promise.resolve(files)
-        : cmd === "open_path" ? Promise.reject("boom")
-        : Promise.resolve(cmd === "get_clipboard_history" ? [] : null)
+      cmd === "get_items"
+        ? Promise.resolve(items)
+        : cmd === "search_files"
+          ? Promise.resolve(files)
+          : cmd === "open_path"
+            ? Promise.reject("boom")
+            : Promise.resolve(cmd === "get_clipboard_history" ? [] : null),
     );
     localStorage.setItem("corely-exts", JSON.stringify({ 10: false })); // no "Buscar na web" row
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     expect(screen.queryByText("⌘K")).toBeNull();
     await user.type(search(), "ask");
     expect(await screen.findByText("1 resultado")).toBeTruthy();

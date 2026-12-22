@@ -4,7 +4,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { AppProvider } from "@/context/AppContext";
 import { LauncherScreen } from "@/screens/launcher";
 import { EmojiScreen } from "@/screens/emoji";
-import { buildIndex, fold, loadEmojis, pushRecent, searchEmojis, MAX_RECENT } from "@/screens/emoji/lib.emoji";
+import {
+  buildIndex,
+  fold,
+  loadEmojis,
+  pushRecent,
+  searchEmojis,
+  MAX_RECENT,
+} from "@/screens/emoji/lib.emoji";
 import { parseEmojiQuery } from "@/screens/emoji/useEmojiActions";
 
 const mockInvoke = invoke as ReturnType<typeof vi.fn>;
@@ -13,7 +20,7 @@ beforeEach(() => {
   localStorage.clear();
   mockInvoke.mockReset();
   mockInvoke.mockImplementation((cmd: string) =>
-    Promise.resolve(cmd === "get_items" || cmd === "get_clipboard_history" ? [] : null)
+    Promise.resolve(cmd === "get_items" || cmd === "get_clipboard_history" ? [] : null),
   );
 });
 
@@ -56,7 +63,7 @@ describe("lib.emoji (dados reais do emojibase)", () => {
         { hexcode: "1F1E6", label: "indicador regional A", unicode: "🇦" },
         { hexcode: "1F3FB", label: "pele clara", unicode: "🏻", group: 2, order: 9 },
       ],
-      [{ hexcode: "1F600", label: "grinning face", unicode: "😀", tags: ["happy"] }]
+      [{ hexcode: "1F600", label: "grinning face", unicode: "😀", tags: ["happy"] }],
     );
     expect(idx).toHaveLength(1);
     expect(idx[0].labelEn).toBe("grinning face");
@@ -66,7 +73,12 @@ describe("lib.emoji (dados reais do emojibase)", () => {
   it("fold e recentes", () => {
     expect(fold("  Ação ")).toBe("acao");
     expect(pushRecent(["a", "b", "c"], "b")).toEqual(["b", "a", "c"]);
-    expect(pushRecent(Array.from({ length: MAX_RECENT }, (_, i) => String(i)), "x")).toHaveLength(MAX_RECENT);
+    expect(
+      pushRecent(
+        Array.from({ length: MAX_RECENT }, (_, i) => String(i)),
+        "x",
+      ),
+    ).toHaveLength(MAX_RECENT);
   });
 });
 
@@ -77,7 +89,19 @@ describe("parseEmojiQuery", () => {
     expect(parseEmojiQuery(":fogo")).toEqual({ term: "fogo", shorthand: true });
   });
   it("ignora o resto, incluindo emoticons", () => {
-    for (const q of ["emoji", "emojis legais", ":", ": fogo", "10:30", "firefox", ":)", ":-)", ":D", ":P", ":("])
+    for (const q of [
+      "emoji",
+      "emojis legais",
+      ":",
+      ": fogo",
+      "10:30",
+      "firefox",
+      ":)",
+      ":-)",
+      ":D",
+      ":P",
+      ":(",
+    ])
       expect(parseEmojiQuery(q)).toBeNull();
   });
 });
@@ -93,28 +117,45 @@ describe("Emoji — regressões da revisão", () => {
   it("recentes não duplicam na lista sem termo", async () => {
     localStorage.setItem("corely-emoji-recent", JSON.stringify(["😀", "❤️"]));
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "emoji ");
     await screen.findAllByText("rosto risonho", {}, { timeout: 3000 });
     expect(screen.getAllByText("rosto risonho")).toHaveLength(1);
   });
 
   it("snippet com palavra-chave ':sol' mantém o Enter", async () => {
-    localStorage.setItem("corely-snippets", JSON.stringify([{ id: "s", keyword: ":sol", name: "Sol", content: "texto do sol" }]));
+    localStorage.setItem(
+      "corely-snippets",
+      JSON.stringify([{ id: "s", keyword: ":sol", name: "Sol", content: "texto do sol" }]),
+    );
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), ":sol");
     await screen.findByText("Sol");
     await screen.findByText("sol", {}, { timeout: 3000 }); // emoji row also loaded
     await user.keyboard("{Enter}");
-    await vi.waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("write_clipboard", { text: "texto do sol" }));
+    await vi.waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith("write_clipboard", { text: "texto do sol" }),
+    );
   });
 });
 
 describe("Emoji no launcher", () => {
   it("':fogo' mostra 🔥 e Enter copia, guarda nos recentes e fecha", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), ":fogo");
     expect(await screen.findByText("fogo", {}, { timeout: 3000 })).toBeTruthy();
     await user.keyboard("{Enter}");
@@ -126,14 +167,22 @@ describe("Emoji no launcher", () => {
   it("'emoji ' sem termo mostra os recentes primeiro", async () => {
     localStorage.setItem("corely-emoji-recent", JSON.stringify(["🔥"]));
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "emoji ");
     expect(await screen.findByText("fogo", {}, { timeout: 3000 })).toBeTruthy();
   });
 
   it("termo sem resultado avisa", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), ":xyzwq");
     expect(await screen.findByText('Nenhum emoji para "xyzwq"', {}, { timeout: 3000 })).toBeTruthy();
   });
@@ -142,7 +191,11 @@ describe("Emoji no launcher", () => {
 describe("Tela de Emoji", () => {
   it("filtra, copia ao clicar sem fechar e atualiza os recentes", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><EmojiScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <EmojiScreen />
+      </AppProvider>,
+    );
     await user.type(await screen.findByLabelText("Buscar emoji"), "joia");
     await user.click(await screen.findByRole("button", { name: "polegar para cima" }, { timeout: 3000 }));
     expect(mockInvoke).toHaveBeenCalledWith("write_clipboard", { text: "👍" });
@@ -155,7 +208,11 @@ describe("Tela de Emoji", () => {
   it("sem filtro, Enter copia o primeiro recente (o que aparece primeiro)", async () => {
     localStorage.setItem("corely-emoji-recent", JSON.stringify(["🐱"]));
     const user = userEvent.setup();
-    render(<AppProvider><EmojiScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <EmojiScreen />
+      </AppProvider>,
+    );
     await screen.findByText("Recentes", {}, { timeout: 3000 });
     await user.type(screen.getByLabelText("Buscar emoji"), "{Enter}");
     await vi.waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("write_clipboard", { text: "🐱" }));
@@ -163,7 +220,11 @@ describe("Tela de Emoji", () => {
 
   it("Enter na busca copia o primeiro e fecha", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><EmojiScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <EmojiScreen />
+      </AppProvider>,
+    );
     await screen.findByRole("button", { name: "rosto risonho" }, { timeout: 3000 });
     await user.type(screen.getByLabelText("Buscar emoji"), "fogo{Enter}");
     await vi.waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("write_clipboard", { text: "🔥" }));

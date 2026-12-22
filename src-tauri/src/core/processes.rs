@@ -16,10 +16,35 @@ const TCP_LISTEN: &str = "0A";
 /// Session-critical process names (as in /proc/<pid>/status, max 15 chars).
 /// Killing one can log the user out, so the launcher asks for confirmation.
 const CRITICAL: &[&str] = &[
-    "systemd", "init", "login", "sshd", "dbus-daemon", "dbus-broker", "polkitd", "NetworkManager",
-    "gdm", "gdm-session-wor", "sddm", "lightdm", "Xorg", "Xwayland", "gnome-shell", "gnome-session-b",
-    "mutter", "plasmashell", "kwin_x11", "kwin_wayland", "ksmserver", "xfce4-session", "xfwm4",
-    "cinnamon", "sway", "Hyprland", "pipewire", "wireplumber", "pulseaudio",
+    "systemd",
+    "init",
+    "login",
+    "sshd",
+    "dbus-daemon",
+    "dbus-broker",
+    "polkitd",
+    "NetworkManager",
+    "gdm",
+    "gdm-session-wor",
+    "sddm",
+    "lightdm",
+    "Xorg",
+    "Xwayland",
+    "gnome-shell",
+    "gnome-session-b",
+    "mutter",
+    "plasmashell",
+    "kwin_x11",
+    "kwin_wayland",
+    "ksmserver",
+    "xfce4-session",
+    "xfwm4",
+    "cinnamon",
+    "sway",
+    "Hyprland",
+    "pipewire",
+    "wireplumber",
+    "pulseaudio",
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -82,12 +107,20 @@ pub struct Status {
 
 /// Name, VmRSS (kB) and parent PID from `/proc/<pid>/status`.
 pub fn parse_status(status: &str) -> Status {
-    let mut st = Status { name: None, rss_kb: 0, ppid: 0 };
+    let mut st = Status {
+        name: None,
+        rss_kb: 0,
+        ppid: 0,
+    };
     for line in status.lines() {
         if let Some(v) = line.strip_prefix("Name:") {
             st.name = Some(v.trim().to_string());
         } else if let Some(v) = line.strip_prefix("VmRSS:") {
-            st.rss_kb = v.split_whitespace().next().and_then(|n| n.parse().ok()).unwrap_or(0);
+            st.rss_kb = v
+                .split_whitespace()
+                .next()
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(0);
         } else if let Some(v) = line.strip_prefix("PPid:") {
             st.ppid = v.trim().parse().unwrap_or(0);
         }
@@ -139,7 +172,11 @@ struct Scan {
     sockets: HashMap<u64, u16>,
 }
 
-fn read_process(pid: u32, sockets: &HashMap<u64, u16>, parents: &mut HashMap<u32, u32>) -> Option<ProcessInfo> {
+fn read_process(
+    pid: u32,
+    sockets: &HashMap<u64, u16>,
+    parents: &mut HashMap<u32, u32>,
+) -> Option<ProcessInfo> {
     let cmdline = fs::read(format!("/proc/{pid}/cmdline")).ok()?;
     // Kernel threads have an empty cmdline; nothing useful to kill there.
     if cmdline.is_empty() {
@@ -174,7 +211,11 @@ fn scan() -> Scan {
                 .collect()
         })
         .unwrap_or_default();
-    Scan { processes, parents, sockets }
+    Scan {
+        processes,
+        parents,
+        sockets,
+    }
 }
 
 /// Corely and its children (e.g. the WebKit web process): killing those
@@ -185,19 +226,31 @@ fn protected_pids(parents: &HashMap<u32, u32>) -> HashSet<u32> {
 
 /// Every process except Corely's own tree.
 fn all_processes() -> Vec<ProcessInfo> {
-    let Scan { processes, parents, .. } = scan();
+    let Scan {
+        processes, parents, ..
+    } = scan();
     let protected = protected_pids(&parents);
-    processes.into_iter().filter(|p| !protected.contains(&p.pid)).collect()
+    processes
+        .into_iter()
+        .filter(|p| !protected.contains(&p.pid))
+        .collect()
 }
 
 /// Strict decimal: "3000" and "03000", but not "+3000" or "3e3".
 fn parse_number(q: &str) -> Option<u32> {
-    (!q.is_empty() && q.bytes().all(|b| b.is_ascii_digit())).then(|| q.parse().ok()).flatten()
+    (!q.is_empty() && q.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| q.parse().ok())
+        .flatten()
 }
 
 /// A number matches a listening port (or, in `Mode::Any`, a PID); text
 /// matches name or command.
-pub fn filter(processes: Vec<ProcessInfo>, query: &str, mode: Mode, excluded: &HashSet<u32>) -> Vec<ProcessInfo> {
+pub fn filter(
+    processes: Vec<ProcessInfo>,
+    query: &str,
+    mode: Mode,
+    excluded: &HashSet<u32>,
+) -> Vec<ProcessInfo> {
     let q = query.trim().to_lowercase();
     if q.is_empty() {
         return Vec::new();
@@ -227,12 +280,19 @@ pub fn filter(processes: Vec<ProcessInfo>, query: &str, mode: Mode, excluded: &H
 }
 
 pub fn find(query: &str, mode: Mode) -> FindResult {
-    let Scan { processes, parents, sockets } = scan();
+    let Scan {
+        processes,
+        parents,
+        sockets,
+    } = scan();
     let protected = protected_pids(&parents);
     let found = filter(processes, query, mode, &protected);
     let port_owned_by_other_user = found.is_empty()
         && parse_number(query.trim()).is_some_and(|n| sockets.values().any(|&p| u32::from(p) == n));
-    FindResult { processes: found, port_owned_by_other_user }
+    FindResult {
+        processes: found,
+        port_owned_by_other_user,
+    }
 }
 
 /// Scanning /proc can take a while on a busy desktop: keep it off the main thread.
@@ -254,9 +314,11 @@ pub fn top_by_memory(mut processes: Vec<ProcessInfo>, limit: usize, own_pid: u32
 
 #[tauri::command]
 pub async fn top_processes(limit: usize) -> Result<Vec<ProcessInfo>, String> {
-    tauri::async_runtime::spawn_blocking(move || top_by_memory(all_processes(), limit.min(200), std::process::id()))
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        top_by_memory(all_processes(), limit.min(200), std::process::id())
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// SIGTERM, or SIGKILL when `force`. Refuses init and Corely itself.
@@ -289,7 +351,14 @@ mod tests {
    2: 00000000:1538 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 0 1 0000000000000000 100 0 0 10 0";
 
     fn proc_(pid: u32, name: &str, command: &str, ports: &[u16], mem: u64) -> ProcessInfo {
-        ProcessInfo { pid, name: name.into(), command: command.into(), ports: ports.to_vec(), memory_kb: mem, critical: false }
+        ProcessInfo {
+            pid,
+            name: name.into(),
+            command: command.into(),
+            ports: ports.to_vec(),
+            memory_kb: mem,
+            critical: false,
+        }
     }
 
     #[test]
@@ -315,17 +384,37 @@ mod tests {
             proc_(10, "node", "node server.js", &[3000], 100),
             proc_(3000, "bash", "bash", &[], 5),
             proc_(20, "firefox", "/usr/lib/firefox/firefox", &[], 900),
-            proc_(21, "Web Content", "/usr/lib/firefox/firefox -contentproc", &[], 300),
+            proc_(
+                21,
+                "Web Content",
+                "/usr/lib/firefox/firefox -contentproc",
+                &[],
+                300,
+            ),
             proc_(99, "corely", "corely", &[], 50),
         ];
         let excluded = HashSet::from([99]);
-        let pids = |q: &str| filter(list.clone(), q, Mode::Any, &excluded).iter().map(|p| p.pid).collect::<Vec<_>>();
-        let ports = |q: &str| filter(list.clone(), q, Mode::Port, &excluded).iter().map(|p| p.pid).collect::<Vec<_>>();
+        let pids = |q: &str| {
+            filter(list.clone(), q, Mode::Any, &excluded)
+                .iter()
+                .map(|p| p.pid)
+                .collect::<Vec<_>>()
+        };
+        let ports = |q: &str| {
+            filter(list.clone(), q, Mode::Port, &excluded)
+                .iter()
+                .map(|p| p.pid)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(pids("3000"), vec![10, 3000], "port first, then PID");
         assert_eq!(ports("3000"), vec![10], "porta never matches a PID");
         assert_eq!(ports("node"), Vec::<u32>::new());
         assert_eq!(pids("03000"), vec![10, 3000]);
-        assert_eq!(pids("+3000"), Vec::<u32>::new(), "not a number, and no name contains it");
+        assert_eq!(
+            pids("+3000"),
+            Vec::<u32>::new(),
+            "not a number, and no name contains it"
+        );
         assert_eq!(pids("firefox"), vec![20, 21], "name before command match");
         assert_eq!(pids("NODE"), vec![10]);
         assert_eq!(pids("corely"), Vec::<u32>::new(), "never lists itself");
@@ -351,7 +440,11 @@ mod tests {
 
     #[test]
     fn top_by_memory_sorts_limits_and_skips_itself() {
-        let list = vec![proc_(1, "a", "a", &[], 10), proc_(2, "b", "b", &[], 30), proc_(3, "c", "c", &[], 20)];
+        let list = vec![
+            proc_(1, "a", "a", &[], 10),
+            proc_(2, "b", "b", &[], 30),
+            proc_(3, "c", "c", &[], 20),
+        ];
         let pids: Vec<u32> = top_by_memory(list, 2, 2).iter().map(|p| p.pid).collect();
         assert_eq!(pids, vec![3, 1]);
     }
@@ -377,16 +470,23 @@ mod tests {
         assert_eq!(found.processes.first().map(|p| p.pid), Some(pid), "{found:?}");
         kill_process(pid, false).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(200));
-        assert!(!std::path::Path::new(&format!("/proc/{pid}")).exists() || {
-            // a zombie awaiting reaping by init also counts as terminated
-            fs::read_to_string(format!("/proc/{pid}/status")).map(|s| s.contains("State:\tZ")).unwrap_or(true)
-        });
+        assert!(
+            !std::path::Path::new(&format!("/proc/{pid}")).exists() || {
+                // a zombie awaiting reaping by init also counts as terminated
+                fs::read_to_string(format!("/proc/{pid}/status"))
+                    .map(|s| s.contains("State:\tZ"))
+                    .unwrap_or(true)
+            }
+        );
     }
 
     #[test]
     fn flags_session_critical_names() {
         assert!(CRITICAL.contains(&"gnome-shell"));
-        assert!(CRITICAL.iter().all(|n| n.len() <= 15), "/proc truncates names to 15 chars");
+        assert!(
+            CRITICAL.iter().all(|n| n.len() <= 15),
+            "/proc truncates names to 15 chars"
+        );
     }
 
     #[test]
@@ -395,6 +495,11 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         // Scan without the own-tree protection: the listener lives in this process.
         let found = filter(scan().processes, &port.to_string(), Mode::Port, &HashSet::new());
-        assert!(found.iter().any(|p| p.pid == std::process::id() && p.ports.contains(&port)), "{found:?}");
+        assert!(
+            found
+                .iter()
+                .any(|p| p.pid == std::process::id() && p.ports.contains(&port)),
+            "{found:?}"
+        );
     }
 }

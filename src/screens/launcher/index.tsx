@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useApp } from "@/context/AppContext";
-import type { LauncherItem, ExtensionEntry, ClipboardEntry, CalculatorEntry, CalcResult, CalcKind } from "@/hooks/useApps";
+import type {
+  LauncherItem,
+  ExtensionEntry,
+  ClipboardEntry,
+  CalculatorEntry,
+  CalcResult,
+  CalcKind,
+} from "@/hooks/useApps";
 import { useApps } from "@/hooks/useApps";
 import { useLauncherKeys } from "@/hooks/useLauncherKeys";
 import { noteUserActivity } from "@/screens/scripts/lib.scripts";
@@ -96,7 +103,9 @@ export function LauncherScreen() {
     load();
     // Copies made in other apps while the launcher is mounted.
     const unlisten = listen("clipboard-updated", load).catch(() => () => {});
-    return () => { unlisten.then((fn) => fn()); };
+    return () => {
+      unlisten.then((fn) => fn());
+    };
   }, []);
 
   useEffect(() => {
@@ -136,7 +145,10 @@ export function LauncherScreen() {
 
   useEffect(() => {
     const q = query.trim();
-    if (!fileSearch || q.length < 2) { setFileResults([]); return; }
+    if (!fileSearch || q.length < 2) {
+      setFileResults([]);
+      return;
+    }
     const timer = setTimeout(() => {
       invoke<LauncherItem[]>("search_files", { query: q })
         .then(setFileResults)
@@ -147,7 +159,10 @@ export function LauncherScreen() {
 
   useEffect(() => {
     const raw = query.trim();
-    if (!raw) { setCalc(null); return; }
+    if (!raw) {
+      setCalc(null);
+      return;
+    }
     let stale = false;
     invoke<CalcResult | null>("calculate", { query: raw })
       .then((r) => {
@@ -156,8 +171,12 @@ export function LauncherScreen() {
         const ok = r && typeof r.value === "string" && r.value !== "" && r.kind in CALC_GROUP;
         setCalc(ok ? { type: "calculator", id: "calculator", name: r.value, ...r } : null);
       })
-      .catch(() => { if (!stale) setCalc(null); });
-    return () => { stale = true; };
+      .catch(() => {
+        if (!stale) setCalc(null);
+      });
+    return () => {
+      stale = true;
+    };
   }, [query]);
 
   const q = fold(query);
@@ -166,7 +185,11 @@ export function LauncherScreen() {
     if (!q) return apps;
     const extras = (a: LauncherItem): string[] =>
       a.type === "app" || a.type === "system" ? [...(a.keywords ?? []), a.description ?? ""] : [];
-    const matched = rank(apps, (a) => scoreWithSynonyms(q, a.name, extras(a)), (a) => a.name);
+    const matched = rank(
+      apps,
+      (a) => scoreWithSynonyms(q, a.name, extras(a)),
+      (a) => a.name,
+    );
     return [...matched, ...fileResults];
   }, [q, apps, fileResults]);
 
@@ -190,17 +213,18 @@ export function LauncherScreen() {
     return rank([...all, SETTINGS_ENTRY], score, (e) => e.name);
   }, [exts, q]);
 
-  const clipEntries = useMemo((): ClipboardEntry[] =>
-    clipHistory
-      .filter((c) => clipMatches(q, c.content))
-      .slice(0, q ? 3 : 5)
-      .map((c) => ({
-        type: "clipboard" as const,
-        id: String(c.id),
-        name: c.content,
-        content: c.content,
-      })),
-    [clipHistory, q]
+  const clipEntries = useMemo(
+    (): ClipboardEntry[] =>
+      clipHistory
+        .filter((c) => clipMatches(q, c.content))
+        .slice(0, q ? 3 : 5)
+        .map((c) => ({
+          type: "clipboard" as const,
+          id: String(c.id),
+          name: c.content,
+          content: c.content,
+        })),
+    [clipHistory, q],
   );
 
   const extActions = useExtensionActions(query);
@@ -209,9 +233,13 @@ export function LauncherScreen() {
     const buckets: Record<string, LauncherItem[]> = {};
     appFiltered.forEach((a) => {
       const cat =
-        a.type === "app" ? "Aplicativos" :
-        a.type === "system" ? "Sistema" :
-        (a as { isDir?: boolean }).isDir ? "Pastas" : "Arquivos";
+        a.type === "app"
+          ? "Aplicativos"
+          : a.type === "system"
+            ? "Sistema"
+            : (a as { isDir?: boolean }).isDir
+              ? "Pastas"
+              : "Arquivos";
       if (!buckets[cat]) buckets[cat] = [];
       buckets[cat].push(a);
     });
@@ -367,10 +395,10 @@ export function LauncherScreen() {
                   item.type === "extension"
                     ? item.desc
                     : item.type === "action"
-                    ? item.subtitle ?? null
-                    : "description" in item
-                    ? item.description
-                    : null;
+                      ? (item.subtitle ?? null)
+                      : "description" in item
+                        ? item.description
+                        : null;
 
                 if (item.type === "calculator") {
                   return (
@@ -383,7 +411,7 @@ export function LauncherScreen() {
                         "mx-3 my-1 flex items-center gap-4 rounded-lg px-4 py-3 cursor-default border transition-all duration-75",
                         sel
                           ? "bg-[var(--accent-dim)] border-[var(--accent-color)]"
-                          : "border-zinc-200 dark:border-zinc-800"
+                          : "border-zinc-200 dark:border-zinc-800",
                       )}
                     >
                       <div className="flex-1 min-w-0 text-right text-sm text-zinc-500 font-mono truncate">
@@ -405,7 +433,9 @@ export function LauncherScreen() {
                               item.value.length > 22 ? "text-base" : "text-xl",
                               item.kind === "error"
                                 ? "text-red-500"
-                                : sel ? "text-[var(--accent-color)]" : "text-zinc-800 dark:text-zinc-100"
+                                : sel
+                                  ? "text-[var(--accent-color)]"
+                                  : "text-zinc-800 dark:text-zinc-100",
                             )}
                           >
                             {item.value}
@@ -415,7 +445,9 @@ export function LauncherScreen() {
                           )}
                         </div>
                       </div>
-                      {sel && item.kind !== "error" && <span className="text-[10px] text-zinc-500 shrink-0">↵ copiar</span>}
+                      {sel && item.kind !== "error" && (
+                        <span className="text-[10px] text-zinc-500 shrink-0">↵ copiar</span>
+                      )}
                     </div>
                   );
                 }
@@ -429,9 +461,7 @@ export function LauncherScreen() {
                     className={cn(
                       "flex items-center gap-3 px-4 cursor-default transition-all duration-75 border-l-2",
                       itemPy,
-                      sel
-                        ? "bg-[var(--accent-dim)] border-l-[var(--accent-color)]"
-                        : "border-l-transparent"
+                      sel ? "bg-[var(--accent-dim)] border-l-[var(--accent-color)]" : "border-l-transparent",
                     )}
                   >
                     {item.type === "action" ? (
@@ -470,9 +500,7 @@ export function LauncherScreen() {
                       <div
                         className={cn(
                           "text-sm font-medium truncate",
-                          sel
-                            ? "text-[var(--accent-color)]"
-                            : "text-zinc-600 dark:text-zinc-100"
+                          sel ? "text-[var(--accent-color)]" : "text-zinc-600 dark:text-zinc-100",
                         )}
                       >
                         {item.type === "system" && confirming === item.id
@@ -480,9 +508,7 @@ export function LauncherScreen() {
                           : item.name}
                       </div>
                       {!compact && subtitle && (
-                        <div className="text-xs text-zinc-500 truncate mt-0.5">
-                          {subtitle}
-                        </div>
+                        <div className="text-xs text-zinc-500 truncate mt-0.5">{subtitle}</div>
                       )}
                     </div>
                     {sel && <ChevronRight size={14} className="text-zinc-600 shrink-0" />}
@@ -496,7 +522,11 @@ export function LauncherScreen() {
 
       <div className="h-9 border-t border-zinc-200 dark:border-zinc-800 flex items-center px-4 gap-4 shrink-0">
         {(
-          [["↑↓", "navegar"], ["↵", enterLabel(allFiltered[selected], confirming !== null)], ["Esc", query ? "limpar" : "fechar"]] as const
+          [
+            ["↑↓", "navegar"],
+            ["↵", enterLabel(allFiltered[selected], confirming !== null)],
+            ["Esc", query ? "limpar" : "fechar"],
+          ] as const
         ).map(([k, l]) => (
           <div key={k} className="flex items-center gap-1.5">
             <Kbd>{k}</Kbd>

@@ -14,7 +14,7 @@ beforeEach(() => {
   localStorage.clear();
   mockInvoke.mockReset();
   mockInvoke.mockImplementation((cmd: string) =>
-    Promise.resolve(["get_items", "get_clipboard_history", "get_shortcuts"].includes(cmd) ? [] : null)
+    Promise.resolve(["get_items", "get_clipboard_history", "get_shortcuts"].includes(cmd) ? [] : null),
   );
 });
 
@@ -31,18 +31,30 @@ describe("#7 trabalho não salvo", () => {
 
   it("JSON Formatter guarda a entrada ao sair e voltar; campo com foco ao abrir", async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<AppProvider><JsonFormatterScreen /></AppProvider>);
+    const { unmount } = render(
+      <AppProvider>
+        <JsonFormatterScreen />
+      </AppProvider>,
+    );
     const input = screen.getByLabelText("Entrada JSON");
     expect(document.activeElement).toBe(input); // #25
     await user.type(input, '{{"a":1}');
     unmount();
-    render(<AppProvider><JsonFormatterScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <JsonFormatterScreen />
+      </AppProvider>,
+    );
     expect((screen.getByLabelText("Entrada JSON") as HTMLTextAreaElement).value).toBe('{"a":1}');
   });
 
   it("#26 recuo explicado e aplicado na hora", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><JsonFormatterScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <JsonFormatterScreen />
+      </AppProvider>,
+    );
     const input = screen.getByLabelText("Entrada JSON") as HTMLTextAreaElement;
     await user.clear(input);
     await user.type(input, '{{"a":1}');
@@ -54,12 +66,24 @@ describe("#7 trabalho não salvo", () => {
 
   it("snippet editado e não salvo continua lá ao voltar à tela", async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<AppProvider><SnippetsScreen /></AppProvider>);
-    const content = screen.getAllByRole("textbox").find((el) => el.tagName === "TEXTAREA") as HTMLTextAreaElement;
+    const { unmount } = render(
+      <AppProvider>
+        <SnippetsScreen />
+      </AppProvider>,
+    );
+    const content = screen
+      .getAllByRole("textbox")
+      .find((el) => el.tagName === "TEXTAREA") as HTMLTextAreaElement;
     await user.type(content, " EDITADO");
     unmount();
-    render(<AppProvider><SnippetsScreen /></AppProvider>);
-    const again = screen.getAllByRole("textbox").find((el) => el.tagName === "TEXTAREA") as HTMLTextAreaElement;
+    render(
+      <AppProvider>
+        <SnippetsScreen />
+      </AppProvider>,
+    );
+    const again = screen
+      .getAllByRole("textbox")
+      .find((el) => el.tagName === "TEXTAREA") as HTMLTextAreaElement;
     expect(again.value).toMatch(/EDITADO$/);
   });
 });
@@ -79,22 +103,38 @@ describe("#6 Color Picker", () => {
   });
 
   it("captura da tela aplica a cor e a cor é lembrada", async () => {
-    mockInvoke.mockImplementation((cmd: string) => Promise.resolve(cmd === "pick_screen_color" ? "#123abc" : null));
+    mockInvoke.mockImplementation((cmd: string) =>
+      Promise.resolve(cmd === "pick_screen_color" ? "#123abc" : null),
+    );
     const user = userEvent.setup();
-    const { unmount } = render(<AppProvider><ColorPickerScreen /></AppProvider>);
+    const { unmount } = render(
+      <AppProvider>
+        <ColorPickerScreen />
+      </AppProvider>,
+    );
     await user.click(screen.getByText("🎯 Capturar da tela"));
     expect(await screen.findByText("#123ABC")).toBeTruthy();
     unmount();
-    render(<AppProvider><ColorPickerScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <ColorPickerScreen />
+      </AppProvider>,
+    );
     expect((screen.getByLabelText("Código hexadecimal") as HTMLInputElement).value).toBe("#123ABC");
   });
 
   it("erro da captura aparece", async () => {
     mockInvoke.mockImplementation((cmd: string) =>
-      cmd === "pick_screen_color" ? Promise.reject("A captura de cor da tela só funciona em sessões X11.") : Promise.resolve(null)
+      cmd === "pick_screen_color"
+        ? Promise.reject("A captura de cor da tela só funciona em sessões X11.")
+        : Promise.resolve(null),
     );
     const user = userEvent.setup();
-    render(<AppProvider><ColorPickerScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <ColorPickerScreen />
+      </AppProvider>,
+    );
     await user.click(screen.getByText("🎯 Capturar da tela"));
     expect((await screen.findByRole("alert")).textContent).toMatch(/X11/);
   });

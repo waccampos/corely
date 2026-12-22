@@ -8,15 +8,21 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(()
 
 const mockInvoke = invoke as ReturnType<typeof vi.fn>;
 const shutdown = {
-  type: "system", id: "system.shutdown", name: "Desligar", description: "Desligar o computador",
-  exec: "systemctl poweroff", icon: null, keywords: ["shutdown"], confirm: true,
+  type: "system",
+  id: "system.shutdown",
+  name: "Desligar",
+  description: "Desligar o computador",
+  exec: "systemctl poweroff",
+  icon: null,
+  keywords: ["shutdown"],
+  confirm: true,
 };
 
 beforeEach(() => {
   localStorage.clear();
   mockInvoke.mockReset();
   mockInvoke.mockImplementation((cmd: string) =>
-    Promise.resolve(cmd === "get_items" ? [shutdown] : cmd === "calculate" ? null : [])
+    Promise.resolve(cmd === "get_items" ? [shutdown] : cmd === "calculate" ? null : []),
   );
 });
 
@@ -25,7 +31,11 @@ const search = () => screen.getByPlaceholderText("Buscar apps, arquivos, ações
 describe("#2 Enter segurado não confirma Desligar", () => {
   it("a repetição automática da tecla é ignorada", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "desligar");
     await screen.findByText("Desligar");
     fireEvent.keyDown(search(), { key: "Enter" });
@@ -40,9 +50,16 @@ describe("#2 Enter segurado não confirma Desligar", () => {
 describe("#39 busca antiga não gruda na nova", () => {
   it("ao reabrir, o texto anterior fica selecionado para ser substituído", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "metade esquerda");
-    act(() => { fireEvent.blur(window); fireEvent.focus(window); });
+    act(() => {
+      fireEvent.blur(window);
+      fireEvent.focus(window);
+    });
     const el = search();
     expect([el.selectionStart, el.selectionEnd]).toEqual([0, el.value.length]);
   });
@@ -51,7 +68,11 @@ describe("#39 busca antiga não gruda na nova", () => {
     localStorage.setItem("corely-exts", JSON.stringify({}));
     const user = userEvent.setup();
     const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "g gatos");
     await screen.findByText('Buscar "gatos" no Google');
     fireEvent.keyDown(search(), { key: "Enter" });
@@ -68,7 +89,11 @@ describe("#42 excluir snippet pode ser desfeito", () => {
   it("Excluir mostra Desfazer, que traz o snippet de volta no lugar", async () => {
     discardSnippetDraft();
     const user = userEvent.setup();
-    render(<AppProvider><SnippetsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <SnippetsScreen />
+      </AppProvider>,
+    );
     const name = (screen.getByLabelText("Nome") as HTMLInputElement).value;
     await user.click(screen.getByLabelText("Excluir snippet"));
     expect(screen.queryAllByText(name).filter((el) => el.closest("button")).length).toBe(0);
@@ -82,7 +107,11 @@ describe("#48 variável entra no cursor", () => {
   it("{data} é inserido onde está o cursor", async () => {
     discardSnippetDraft();
     const user = userEvent.setup();
-    render(<AppProvider><SnippetsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <SnippetsScreen />
+      </AppProvider>,
+    );
     const content = screen.getByLabelText("Conteúdo") as HTMLTextAreaElement;
     await user.clear(content);
     await user.type(content, "Olá mundo");
@@ -96,9 +125,21 @@ describe("#43 script lento não esconde o Corely depois que a pessoa seguiu em f
   it("se a busca mudou durante a execução, não esconde", async () => {
     let finish!: (o: unknown) => void;
     mockInvoke.mockImplementation((cmd: string) =>
-      cmd === "run_script" ? new Promise((r) => { finish = r; }) : Promise.resolve(null)
+      cmd === "run_script"
+        ? new Promise((r) => {
+            finish = r;
+          })
+        : Promise.resolve(null),
     );
-    const s = { path: "/s/lento.sh", fileName: "lento.sh", title: "Lento", description: null, icon: null, mode: "silent" as const, argument: null };
+    const s = {
+      path: "/s/lento.sh",
+      fileName: "lento.sh",
+      title: "Lento",
+      description: null,
+      icon: null,
+      mode: "silent" as const,
+      argument: null,
+    };
     const done = executeScript(s, null, () => {});
     noteUserActivity(); // the user typed another search
     finish({ stdout: "", stderr: "", code: 0, timedOut: false });
@@ -113,8 +154,15 @@ import { ShortcutRow } from "@/screens/settings/components/shortcutRow";
 
 describe("#44 sinônimo não casa no meio da palavra", () => {
   it("'bloquear' não traz Clocks; traz Bloquear tela", () => {
-    const items = [{ name: "Clocks", kw: ["time", "world clock"] }, { name: "Bloquear tela", kw: ["lock"] }];
-    const out = rank(items, (i) => scoreWithSynonyms("bloquear", i.name, i.kw), (i) => i.name);
+    const items = [
+      { name: "Clocks", kw: ["time", "world clock"] },
+      { name: "Bloquear tela", kw: ["lock"] },
+    ];
+    const out = rank(
+      items,
+      (i) => scoreWithSynonyms("bloquear", i.name, i.kw),
+      (i) => i.name,
+    );
     expect(out.map((i) => i.name)).toEqual(["Bloquear tela"]);
   });
 });
@@ -123,10 +171,16 @@ describe("#45 prévia do histórico mantém as quebras de linha", () => {
   it("usa whitespace-pre-wrap e não corta palavras", async () => {
     Element.prototype.scrollIntoView = vi.fn();
     mockInvoke.mockImplementation((cmd: string) =>
-      Promise.resolve(cmd === "get_clipboard_history" ? [{ id: 1, type: "text", content: "linha 1\nlinha 2", timestamp: 0 }] : null)
+      Promise.resolve(
+        cmd === "get_clipboard_history"
+          ? [{ id: 1, type: "text", content: "linha 1\nlinha 2", timestamp: 0 }]
+          : null,
+      ),
     );
     render(<ClipboardScreen />);
-    const preview = (await screen.findAllByText(/linha 1/)).map((el) => el.closest("div")!).find((d) => d.className.includes("pre-wrap"));
+    const preview = (await screen.findAllByText(/linha 1/))
+      .map((el) => el.closest("div")!)
+      .find((d) => d.className.includes("pre-wrap"));
     expect(preview).toBeTruthy();
     expect(preview!.className).not.toMatch(/break-all/);
   });
@@ -146,7 +200,11 @@ describe("#46 editar atalho pausa os atalhos globais", () => {
 
 describe("#47 o Enter que abre uma tela não vaza para ela", () => {
   it("Enter no launcher tem o padrão cancelado", async () => {
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     const ev = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
     search().dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(true);

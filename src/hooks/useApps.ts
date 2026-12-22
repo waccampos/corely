@@ -79,13 +79,7 @@ export interface ActionEntry {
 }
 
 export type LauncherItem =
-  | ActionEntry
-  | AppEntry
-  | SystemEntry
-  | FileEntry
-  | ExtensionEntry
-  | ClipboardEntry
-  | CalculatorEntry;
+  ActionEntry | AppEntry | SystemEntry | FileEntry | ExtensionEntry | ClipboardEntry | CalculatorEntry;
 
 export function useApps() {
   const [apps, setApps] = useState<LauncherItem[]>([]);

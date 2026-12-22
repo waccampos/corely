@@ -56,7 +56,7 @@ export function useStoredList<T>(key: string, defaults: T[], sanitize: Sanitizer
         return value;
       });
     },
-    [key]
+    [key],
   );
 
   return [items, setItems] as const;

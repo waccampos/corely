@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ActionEntry } from "@/hooks/useApps";
 import { useApp } from "@/context/AppContext";
-import type { ActionGroup} from "@/extensions/actions";
+import type { ActionGroup } from "@/extensions/actions";
 import { copyAndHide, hideWindow } from "@/extensions/actions";
-import type {
-  ScriptInfo} from "./lib.scripts";
+import type { ScriptInfo } from "./lib.scripts";
 import {
   currentSession,
   failureMessage,
@@ -25,7 +24,7 @@ import {
 export async function executeScript(
   script: ScriptInfo,
   argument: string | null,
-  openOutput: () => void
+  openOutput: () => void,
 ): Promise<void> {
   const started = currentSession();
   const output = await withRunGuard(script, () => runScript(script, argument));
@@ -54,9 +53,15 @@ export function useScriptList(active: boolean): ScriptInfo[] {
     if (!active) return;
     let alive = true;
     listScripts()
-      .then((l) => { if (alive) setScripts(Array.isArray(l) ? l : []); })
-      .catch(() => { if (alive) setScripts([]); });
-    return () => { alive = false; };
+      .then((l) => {
+        if (alive) setScripts(Array.isArray(l) ? l : []);
+      })
+      .catch(() => {
+        if (alive) setScripts([]);
+      });
+    return () => {
+      alive = false;
+    };
   }, [active]);
   return scripts;
 }
@@ -83,7 +88,10 @@ export function useScriptActions(query: string, enabled = true): ActionGroup[] {
         subtitle: `${script.description ?? script.fileName}${withArg}${hint}`,
         // Missing argument: ask for it instead of running without one.
         run: needsArgument
-          ? () => { requestScriptSelection(script.path); setScreenRef.current("scripts"); }
+          ? () => {
+              requestScriptSelection(script.path);
+              setScreenRef.current("scripts");
+            }
           : () => executeScript(script, argument, () => setScreenRef.current("scripts")),
       };
     };

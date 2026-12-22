@@ -10,8 +10,11 @@ import { useApp } from "@/context/AppContext";
 describe("Titlebar — update badge", () => {
   it("does not render badge when updateAvailable is false", () => {
     vi.mocked(useApp).mockReturnValue({
-      theme: "dark", accent: "#00e676", screen: "launcher",
-      setScreen: vi.fn(), updateAvailable: false,
+      theme: "dark",
+      accent: "#00e676",
+      screen: "launcher",
+      setScreen: vi.fn(),
+      updateAvailable: false,
     } as any);
     const { container } = render(<Titlebar />);
     expect(container.querySelector(".bg-red-500")).toBeNull();
@@ -19,8 +22,11 @@ describe("Titlebar — update badge", () => {
 
   it("renders red dot badge when updateAvailable is true", () => {
     vi.mocked(useApp).mockReturnValue({
-      theme: "dark", accent: "#00e676", screen: "launcher",
-      setScreen: vi.fn(), updateAvailable: true,
+      theme: "dark",
+      accent: "#00e676",
+      screen: "launcher",
+      setScreen: vi.fn(),
+      updateAvailable: true,
     } as any);
     const { container } = render(<Titlebar />);
     expect(container.querySelector(".bg-red-500")).toBeTruthy();

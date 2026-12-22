@@ -9,7 +9,9 @@ use x11rb::protocol::randr::ConnectionExt as _;
 use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 
-use super::geometry::{client_request, grow, pick_monitor, shrink, target, usable_area, Action, Extents, Rect};
+use super::geometry::{
+    client_request, grow, pick_monitor, shrink, target, usable_area, Action, Extents, Rect,
+};
 
 /// The window that had focus right before the launcher was shown.
 static PREVIOUS: Mutex<Option<u32>> = Mutex::new(None);
@@ -49,7 +51,12 @@ struct Atoms {
 }
 
 fn intern(conn: &RustConnection, name: &[u8]) -> Result<Atom, String> {
-    Ok(conn.intern_atom(false, name).map_err(err)?.reply().map_err(err)?.atom)
+    Ok(conn
+        .intern_atom(false, name)
+        .map_err(err)?
+        .reply()
+        .map_err(err)?
+        .atom)
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -100,16 +107,24 @@ pub fn remember_active_window() {
         let (conn, screen) = RustConnection::connect(None).ok()?;
         let root = conn.setup().roots[screen].root;
         let atoms = Atoms::new(&conn).ok()?;
-        let win = cardinals(&conn, root, atoms.active, AtomEnum::WINDOW, 1).first().copied().unwrap_or(0);
+        let win = cardinals(&conn, root, atoms.active, AtomEnum::WINDOW, 1)
+            .first()
+            .copied()
+            .unwrap_or(0);
         if win == 0 || win == root {
             return Some(Active::Nothing);
         }
-        let pid = cardinals(&conn, win, atoms.pid, AtomEnum::CARDINAL, 1).first().copied();
+        let pid = cardinals(&conn, win, atoms.pid, AtomEnum::CARDINAL, 1)
+            .first()
+            .copied();
         if pid == Some(std::process::id()) {
             return Some(Active::Corely);
         }
         let types = cardinals(&conn, win, atoms.window_type, AtomEnum::ATOM, 8);
-        if types.iter().any(|&t| t == atoms.type_desktop || t == atoms.type_dock) {
+        if types
+            .iter()
+            .any(|&t| t == atoms.type_desktop || t == atoms.type_dock)
+        {
             return Some(Active::Nothing);
         }
         Some(Active::Other(win))
@@ -126,15 +141,27 @@ pub fn remember_active_window() {
 
 /// Fails (before the launcher hides) when there's nothing to arrange.
 pub fn check_target() -> Result<(), String> {
-    let win = PREVIOUS.lock().unwrap().ok_or("Nenhuma janela para organizar: abra o launcher com outro app em foco.")?;
+    let win = PREVIOUS
+        .lock()
+        .unwrap()
+        .ok_or("Nenhuma janela para organizar: abra o launcher com outro app em foco.")?;
     let (conn, _) = RustConnection::connect(None).map_err(err)?;
     let exists = conn.get_geometry(win).map_err(err)?.reply().is_ok();
-    if exists { Ok(()) } else { Err("A janela anterior não existe mais.".into()) }
+    if exists {
+        Ok(())
+    } else {
+        Err("A janela anterior não existe mais.".into())
+    }
 }
 
 fn extents(conn: &RustConnection, win: Window, prop: Atom) -> Extents {
     match cardinals(conn, win, prop, AtomEnum::CARDINAL, 4)[..] {
-        [left, right, top, bottom] => Extents { left, right, top, bottom },
+        [left, right, top, bottom] => Extents {
+            left,
+            right,
+            top,
+            bottom,
+        },
         _ => Extents::default(),
     }
 }
@@ -142,8 +169,15 @@ fn extents(conn: &RustConnection, win: Window, prop: Atom) -> Extents {
 /// Per-monitor work areas published by Mutter (`_GTK_WORKAREAS_D<n>`),
 /// else the desktop-wide `_NET_WORKAREA`.
 fn workareas(conn: &RustConnection, root: Window, atoms: &Atoms) -> Vec<Rect> {
-    let desktop = cardinals(conn, root, atoms.current_desktop, AtomEnum::CARDINAL, 1).first().copied().unwrap_or(0);
-    let rects = |v: Vec<u32>| v.chunks_exact(4).map(|c| Rect::new(c[0] as i32, c[1] as i32, c[2], c[3])).collect::<Vec<_>>();
+    let desktop = cardinals(conn, root, atoms.current_desktop, AtomEnum::CARDINAL, 1)
+        .first()
+        .copied()
+        .unwrap_or(0);
+    let rects = |v: Vec<u32>| {
+        v.chunks_exact(4)
+            .map(|c| Rect::new(c[0] as i32, c[1] as i32, c[2], c[3]))
+            .collect::<Vec<_>>()
+    };
     if let Ok(gtk) = intern(conn, format!("_GTK_WORKAREAS_D{desktop}").as_bytes()) {
         let per_monitor = rects(cardinals(conn, root, gtk, AtomEnum::CARDINAL, 4 * 16));
         if !per_monitor.is_empty() {
@@ -158,18 +192,26 @@ fn workareas(conn: &RustConnection, root: Window, atoms: &Atoms) -> Vec<Rect> {
         .collect()
 }
 
-
 fn send(conn: &RustConnection, root: Window, win: Window, ty: Atom, data: [u32; 5]) -> Result<(), String> {
     let event = ClientMessageEvent::new(32, win, ty, data);
-    conn.send_event(false, root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, event)
-        .map_err(err)?;
+    conn.send_event(
+        false,
+        root,
+        EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+        event,
+    )
+    .map_err(err)?;
     Ok(())
 }
 
 /// Outer rectangle (frame included) in root coordinates.
 fn outer_rect(conn: &RustConnection, root: Window, win: Window, ext: &Extents) -> Result<Rect, String> {
     let geo = conn.get_geometry(win).map_err(err)?.reply().map_err(err)?;
-    let pos = conn.translate_coordinates(win, root, 0, 0).map_err(err)?.reply().map_err(err)?;
+    let pos = conn
+        .translate_coordinates(win, root, 0, 0)
+        .map_err(err)?
+        .reply()
+        .map_err(err)?;
     Ok(Rect::new(
         pos.dst_x as i32 - ext.left as i32,
         pos.dst_y as i32 - ext.top as i32,
@@ -191,14 +233,22 @@ fn monitors(conn: &RustConnection, root: Window, screen: &Screen) -> Vec<Rect> {
         })
         .unwrap_or_default();
     if list.is_empty() {
-        vec![Rect::new(0, 0, screen.width_in_pixels as u32, screen.height_in_pixels as u32)]
+        vec![Rect::new(
+            0,
+            0,
+            screen.width_in_pixels as u32,
+            screen.height_in_pixels as u32,
+        )]
     } else {
         list
     }
 }
 
 pub fn apply(action: Action) -> Result<(), String> {
-    let win = PREVIOUS.lock().unwrap().ok_or("Nenhuma janela para organizar: abra o launcher com outro app em foco.")?;
+    let win = PREVIOUS
+        .lock()
+        .unwrap()
+        .ok_or("Nenhuma janela para organizar: abra o launcher com outro app em foco.")?;
     let (conn, screen_num) = RustConnection::connect(None).map_err(err)?;
     let screen = conn.setup().roots[screen_num].clone();
     let root = screen.root;
@@ -220,11 +270,23 @@ pub fn apply(action: Action) -> Result<(), String> {
 
     // Leave maximized/fullscreen first, or the WM ignores the new geometry.
     for (a, b) in [(atoms.max_vert, atoms.max_horz), (atoms.fullscreen, 0)] {
-        send(&conn, root, win, atoms.state, [NET_WM_STATE_REMOVE, a, b, SOURCE_PAGER, 0])?;
+        send(
+            &conn,
+            root,
+            win,
+            atoms.state,
+            [NET_WM_STATE_REMOVE, a, b, SOURCE_PAGER, 0],
+        )?;
     }
 
     if action == Action::Maximize {
-        send(&conn, root, win, atoms.state, [NET_WM_STATE_ADD, atoms.max_vert, atoms.max_horz, SOURCE_PAGER, 0])?;
+        send(
+            &conn,
+            root,
+            win,
+            atoms.state,
+            [NET_WM_STATE_ADD, atoms.max_vert, atoms.max_horz, SOURCE_PAGER, 0],
+        )?;
     } else {
         conn.flush().map_err(err)?;
         // Center keeps the size, so it needs the restored (unmaximized) one.
@@ -239,13 +301,20 @@ pub fn apply(action: Action) -> Result<(), String> {
             }
         }
         let visible = shrink(&current, &shadow);
-        let monitor = pick_monitor(&monitors(&conn, root, &screen), &visible).ok_or("Nenhum monitor encontrado.")?;
+        let monitor =
+            pick_monitor(&monitors(&conn, root, &screen), &visible).ok_or("Nenhum monitor encontrado.")?;
         let area = usable_area(&monitor, &workareas(&conn, root, &atoms));
         let outer = grow(&target(action, &area, &visible), &shadow);
         let req = client_request(&outer, &ext);
         // gravity NorthWest (1) | x,y,w,h present (bits 8-11) | source pager (bits 12-13)
         let flags = 1 | (0b1111 << 8) | (SOURCE_PAGER << 12);
-        send(&conn, root, win, atoms.moveresize, [flags, req.x as u32, req.y as u32, req.w, req.h])?;
+        send(
+            &conn,
+            root,
+            win,
+            atoms.moveresize,
+            [flags, req.x as u32, req.y as u32, req.w, req.h],
+        )?;
     }
     // Give focus back to the window that was arranged.
     send(&conn, root, win, atoms.active, [SOURCE_PAGER, 0, 0, 0, 0])?;
@@ -299,8 +368,17 @@ mod tests {
         let screen = conn.setup().roots[screen_num].clone();
         let win = conn.generate_id().unwrap();
         conn.create_window(
-            x11rb::COPY_DEPTH_FROM_PARENT, win, screen.root, 50, 50, 300, 200, 0,
-            WindowClass::INPUT_OUTPUT, 0, &CreateWindowAux::new().background_pixel(screen.white_pixel),
+            x11rb::COPY_DEPTH_FROM_PARENT,
+            win,
+            screen.root,
+            50,
+            50,
+            300,
+            200,
+            0,
+            WindowClass::INPUT_OUTPUT,
+            0,
+            &CreateWindowAux::new().background_pixel(screen.white_pixel),
         )
         .unwrap();
         conn.map_window(win).unwrap();
@@ -310,7 +388,12 @@ mod tests {
         *PREVIOUS.lock().unwrap() = Some(win);
         let atoms = Atoms::new(&conn).unwrap();
         let ext = match cardinals(&conn, win, atoms.frame_extents, AtomEnum::CARDINAL, 4)[..] {
-            [left, right, top, bottom] => Extents { left, right, top, bottom },
+            [left, right, top, bottom] => Extents {
+                left,
+                right,
+                top,
+                bottom,
+            },
             _ => Extents::default(),
         };
         let before = outer_rect(&conn, screen.root, win, &ext).unwrap();
@@ -344,9 +427,16 @@ mod tests {
         let _ = &ext;
 
         eprintln!("monitor {monitor:?} before {before:?} after {after:?} ext {ext:?}");
-        assert_eq!((after.x, after.y), (area.x, area.y), "snapped to the usable area's corner");
+        assert_eq!(
+            (after.x, after.y),
+            (area.x, area.y),
+            "snapped to the usable area's corner"
+        );
         assert_eq!(after.h, area.h);
         let half = monitor.w / 2;
-        assert!(after.w.abs_diff(half) <= 40, "about half the monitor wide: {after:?}");
+        assert!(
+            after.w.abs_diff(half) <= 40,
+            "about half the monitor wide: {after:?}"
+        );
     }
 }

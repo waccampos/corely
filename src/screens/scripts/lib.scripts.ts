@@ -41,7 +41,12 @@ export function failureMessage(script: ScriptInfo, o: ScriptOutput): string {
 
 /** Lowercase, no accents, single spaces. */
 function fold(s: string): string {
-  return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim().replace(/\s+/g, " ");
+  return s
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ");
 }
 
 export interface ScriptMatch {
@@ -112,7 +117,9 @@ export function subscribeRuns(listener: (run: ScriptRun) => void): () => void {
  * Scripts screen opens with it selected and the field focused.
  */
 let pendingSelection: string | null = null;
-export const requestScriptSelection = (path: string) => { pendingSelection = path; };
+export const requestScriptSelection = (path: string) => {
+  pendingSelection = path;
+};
 export function takePendingSelection(): string | null {
   const path = pendingSelection;
   pendingSelection = null;
@@ -138,11 +145,16 @@ export async function withRunGuard<T>(script: ScriptInfo, fn: () => Promise<T>):
  * or switch screens under the user's new search.
  */
 let session = 0;
-if (typeof window !== "undefined") window.addEventListener("focus", () => { session++; });
+if (typeof window !== "undefined")
+  window.addEventListener("focus", () => {
+    session++;
+  });
 export const currentSession = () => session;
 
 /**
  * The user moved on (typed another search, opened another screen): a script
  * finishing now must not hide Corely or switch screens either.
  */
-export const noteUserActivity = () => { session++; };
+export const noteUserActivity = () => {
+  session++;
+};

@@ -7,4 +7,3 @@ export function relativeTime(timestamp: number): string {
   if (hours < 24) return `${hours}h`;
   return `${Math.floor(hours / 24)}d`;
 }
-

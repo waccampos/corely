@@ -18,9 +18,15 @@ pub const CLIPBOARD_HISTORY: &str = "Histórico do Clipboard";
 /// In-app keys (arrows, Enter, Esc) are fixed and only listed by the UI.
 pub fn defaults() -> Vec<ShortcutEntry> {
     vec![
-        ShortcutEntry { action: OPEN_CORELY.into(), keys: vec!["⌃".into(), "\\".into()] },
+        ShortcutEntry {
+            action: OPEN_CORELY.into(),
+            keys: vec!["⌃".into(), "\\".into()],
+        },
         // Ctrl+Alt+V: Ctrl+Shift+C/V belong to terminals (copy/paste).
-        ShortcutEntry { action: CLIPBOARD_HISTORY.into(), keys: vec!["⌃".into(), "⌥".into(), "V".into()] },
+        ShortcutEntry {
+            action: CLIPBOARD_HISTORY.into(),
+            keys: vec!["⌃".into(), "⌥".into(), "V".into()],
+        },
     ]
 }
 
@@ -38,7 +44,10 @@ pub fn migrate(stored: Vec<ShortcutEntry>) -> Vec<ShortcutEntry> {
         .into_iter()
         .map(|d| match stored.iter().find(|s| s.action == d.action) {
             Some(s) if keys_to_shortcut(&s.keys).is_some() && !is_retired_default(&s.action, &s.keys) => {
-                ShortcutEntry { action: d.action, keys: s.keys.clone() }
+                ShortcutEntry {
+                    action: d.action,
+                    keys: s.keys.clone(),
+                }
             }
             _ => d,
         })
@@ -152,7 +161,10 @@ fn read_shortcuts<R: tauri::Runtime>(app: &impl tauri::Manager<R>) -> Vec<Shortc
 
 fn write_shortcuts(app: &tauri::AppHandle, shortcuts: &[ShortcutEntry]) -> Result<(), String> {
     let store = app.store(STORE_FILE).map_err(|e| e.to_string())?;
-    store.set(STORE_KEY, serde_json::to_value(shortcuts).map_err(|e| e.to_string())?);
+    store.set(
+        STORE_KEY,
+        serde_json::to_value(shortcuts).map_err(|e| e.to_string())?,
+    );
     store.save().map_err(|e| e.to_string())
 }
 
@@ -174,7 +186,9 @@ fn on_press<R: tauri::Runtime>(action: &str, app: &tauri::AppHandle<R>) {
 pub fn validate(keys: &[String]) -> Result<Shortcut, String> {
     let shortcut = keys_to_shortcut(keys).ok_or("Tecla não suportada para atalho global.")?;
     let has_mod = keys.iter().any(|k| ["⌃", "⌥", "⇧", "⌘"].contains(&k.as_str()));
-    let fkey = keys.iter().any(|k| k.len() >= 2 && k.starts_with('F') && k[1..].parse::<u8>().is_ok());
+    let fkey = keys
+        .iter()
+        .any(|k| k.len() >= 2 && k.starts_with('F') && k[1..].parse::<u8>().is_ok());
     if !has_mod && !fkey {
         return Err("Use Ctrl, Alt, Shift ou Super junto com a tecla (ou uma tecla F1–F12).".into());
     }
@@ -187,7 +201,9 @@ fn register_all<R: tauri::Runtime>(app: &tauri::AppHandle<R>, shortcuts: &[Short
     let _ = gs.unregister_all();
     let mut failed = Vec::new();
     for entry in shortcuts {
-        let Some(sc) = keys_to_shortcut(&entry.keys) else { continue };
+        let Some(sc) = keys_to_shortcut(&entry.keys) else {
+            continue;
+        };
         let action = entry.action.clone();
         let result = gs.on_shortcut(sc, move |app, _, event| {
             if event.state() == ShortcutState::Pressed {
@@ -272,9 +288,18 @@ mod tests {
     #[test]
     fn migrates_old_stored_lists() {
         let old = vec![
-            ShortcutEntry { action: OPEN_CORELY.into(), keys: keys(&["⌃", "⇧", "F"]) },
-            ShortcutEntry { action: "Busca de arquivos".into(), keys: keys(&["⌃", "⇧", "F"]) },
-            ShortcutEntry { action: "Ver ações do item".into(), keys: keys(&["⌃", "K"]) },
+            ShortcutEntry {
+                action: OPEN_CORELY.into(),
+                keys: keys(&["⌃", "⇧", "F"]),
+            },
+            ShortcutEntry {
+                action: "Busca de arquivos".into(),
+                keys: keys(&["⌃", "⇧", "F"]),
+            },
+            ShortcutEntry {
+                action: "Ver ações do item".into(),
+                keys: keys(&["⌃", "K"]),
+            },
         ];
         let m = migrate(old);
         assert_eq!(m.len(), 2);
@@ -284,9 +309,15 @@ mod tests {
 
     #[test]
     fn old_clipboard_default_does_not_steal_terminal_copy() {
-        let old = vec![ShortcutEntry { action: CLIPBOARD_HISTORY.into(), keys: keys(&["⌃", "⇧", "C"]) }];
+        let old = vec![ShortcutEntry {
+            action: CLIPBOARD_HISTORY.into(),
+            keys: keys(&["⌃", "⇧", "C"]),
+        }];
         assert_eq!(migrate(old)[1].keys, keys(&["⌃", "⌥", "V"]));
-        let custom = vec![ShortcutEntry { action: CLIPBOARD_HISTORY.into(), keys: keys(&["⌃", "⇧", "H"]) }];
+        let custom = vec![ShortcutEntry {
+            action: CLIPBOARD_HISTORY.into(),
+            keys: keys(&["⌃", "⇧", "H"]),
+        }];
         assert_eq!(migrate(custom)[1].keys, keys(&["⌃", "⇧", "H"]));
     }
 

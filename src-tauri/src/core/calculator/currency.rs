@@ -44,9 +44,9 @@ pub struct Snapshot {
 /// (Arbitrary 3-letter words like "cup" or "all" are real ISO codes too, so
 /// only well-known ones are matched case-insensitively.)
 const COMMON_CODES: &[&str] = &[
-    "usd", "brl", "eur", "gbp", "jpy", "cad", "aud", "chf", "cny", "ars", "clp", "mxn", "cop",
-    "pen", "uyu", "pyg", "bob", "inr", "krw", "rub", "zar", "sek", "nok", "dkk", "pln", "hkd",
-    "sgd", "nzd", "ils", "aed", "sar", "czk", "huf", "thb", "php", "idr", "myr", "twd", "vnd",
+    "usd", "brl", "eur", "gbp", "jpy", "cad", "aud", "chf", "cny", "ars", "clp", "mxn", "cop", "pen", "uyu",
+    "pyg", "bob", "inr", "krw", "rub", "zar", "sek", "nok", "dkk", "pln", "hkd", "sgd", "nzd", "ils", "aed",
+    "sar", "czk", "huf", "thb", "php", "idr", "myr", "twd", "vnd",
 ];
 
 fn alias(token: &str) -> Option<&'static str> {
@@ -207,7 +207,11 @@ pub fn rewrite(q: &str, known: Option<&HashMap<String, f64>>) -> Option<Rewrite>
     let to = if has_target {
         codes.last().cloned().filter(|_| codes.len() > 1)?
     } else {
-        let target = if from == HOME_CURRENCY { "USD" } else { HOME_CURRENCY };
+        let target = if from == HOME_CURRENCY {
+            "USD"
+        } else {
+            HOME_CURRENCY
+        };
         out.push((Class::Word, "to".into()));
         out.push((Class::Word, target.into()));
         target.to_string()
@@ -215,7 +219,12 @@ pub fn rewrite(q: &str, known: Option<&HashMap<String, f64>>) -> Option<Rewrite>
 
     let expr = out.into_iter().map(|(_, s)| s).collect::<Vec<_>>().join(" ");
     let comma = math::uses_decimal_comma(&expr);
-    Some(Rewrite { expr, from, to, comma })
+    Some(Rewrite {
+        expr,
+        from,
+        to,
+        comma,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -278,7 +287,11 @@ fn age_human(secs: i64) -> String {
         3600..=86_399 => format!("{} h", secs / 3600),
         _ => {
             let d = secs / 86_400;
-            if d == 1 { "1 dia".into() } else { format!("{d} dias") }
+            if d == 1 {
+                "1 dia".into()
+            } else {
+                format!("{d} dias")
+            }
         }
     }
 }
@@ -294,12 +307,19 @@ fn freshness(snapshot: &Snapshot, now: i64) -> String {
 
 pub fn evaluate(rw: &Rewrite, snapshot: &Arc<Snapshot>, now: i64) -> Option<CalcResult> {
     let handler = RateHandler(snapshot.clone());
-    let raw = math::eval_raw(&rw.expr, rw.comma, |ctx| ctx.set_exchange_rate_handler_v2(handler))?;
+    let raw = math::eval_raw(&rw.expr, rw.comma, |ctx| {
+        ctx.set_exchange_rate_handler_v2(handler)
+    })?;
     let (amount, unit) = split_amount(&raw, rw.comma)?;
     let value = with_currency(amount, &unit);
 
     let rate = snapshot.rates.get(&rw.to)? / snapshot.rates.get(&rw.from)?;
-    let detail = format!("1 {} = {} · {}", rw.from, with_currency(rate, &rw.to), freshness(snapshot, now));
+    let detail = format!(
+        "1 {} = {} · {}",
+        rw.from,
+        with_currency(rate, &rw.to),
+        freshness(snapshot, now)
+    );
     Some(CalcResult::new(Kind::Currency, rw.expr.clone(), value).with_detail(detail))
 }
 
@@ -309,7 +329,10 @@ pub fn evaluate(rw: &Rewrite, snapshot: &Arc<Snapshot>, now: i64) -> Option<Calc
 
 const SOURCES: &[(&str, &str)] = &[
     ("open.er-api.com", "https://open.er-api.com/v6/latest/USD"),
-    ("frankfurter.dev", "https://api.frankfurter.dev/v1/latest?base=USD"),
+    (
+        "frankfurter.dev",
+        "https://api.frankfurter.dev/v1/latest?base=USD",
+    ),
 ];
 
 fn rates_from_json(rates: &Value) -> Option<HashMap<String, f64>> {
@@ -326,7 +349,11 @@ fn rates_from_json(rates: &Value) -> Option<HashMap<String, f64>> {
 /// Accepts both sources' shapes: `{"result":"success","rates":{…}}` and
 /// `{"base":"USD","rates":{…}}`.
 pub fn parse_response(body: &Value) -> Option<HashMap<String, f64>> {
-    if body.get("result").and_then(Value::as_str).is_some_and(|r| r != "success") {
+    if body
+        .get("result")
+        .and_then(Value::as_str)
+        .is_some_and(|r| r != "success")
+    {
         return None;
     }
     rates_from_json(body.get("rates")?)
@@ -471,9 +498,15 @@ mod tests {
 
     #[test]
     fn multi_word_currency_names() {
-        assert_eq!(rw("1000 pesos argentinos em reais").unwrap().expr, "1000 ARS to BRL");
+        assert_eq!(
+            rw("1000 pesos argentinos em reais").unwrap().expr,
+            "1000 ARS to BRL"
+        );
         assert_eq!(rw("1000 peso argentino").unwrap().expr, "1000 ARS to BRL");
-        assert_eq!(rw("50 dólares canadenses para real").unwrap().expr, "50 CAD to BRL");
+        assert_eq!(
+            rw("50 dólares canadenses para real").unwrap().expr,
+            "50 CAD to BRL"
+        );
         assert_eq!(rw("10 libras esterlinas em euros").unwrap().expr, "10 GBP to EUR");
         assert_eq!(rw("20 francos suíços").unwrap().expr, "20 CHF to BRL");
         assert_eq!(rw("100 reais em pesos chilenos").unwrap().expr, "100 BRL to CLP");
@@ -483,7 +516,14 @@ mod tests {
 
     #[test]
     fn ignores_non_currency_queries() {
-        for q in ["euro truck simulator", "2+2", "5 km to m", "10 cups to ml", "firefox 3", "50 usd em"] {
+        for q in [
+            "euro truck simulator",
+            "2+2",
+            "5 km to m",
+            "10 cups to ml",
+            "firefox 3",
+            "50 usd em",
+        ] {
             assert_eq!(rw(q), None, "{q}");
         }
     }
@@ -502,7 +542,10 @@ mod tests {
         let r = convert("50 usd em brl", now().timestamp() - 30);
         assert_eq!(r.value, "R$ 250,00");
         assert_eq!(r.kind, Kind::Currency);
-        assert_eq!(r.detail.as_deref(), Some("1 USD = R$ 5,00 · cotação atual · test"));
+        assert_eq!(
+            r.detail.as_deref(),
+            Some("1 USD = R$ 5,00 · cotação atual · test")
+        );
     }
 
     #[test]
@@ -516,7 +559,10 @@ mod tests {
     fn brazilian_formatting_follows_the_input() {
         let r = convert("1.000,50 brl em usd", now().timestamp());
         assert_eq!(r.value, "US$ 200,10");
-        assert_eq!(r.detail.as_deref(), Some("1 BRL = US$ 0,2000 · cotação atual · test"));
+        assert_eq!(
+            r.detail.as_deref(),
+            Some("1 BRL = US$ 0,2000 · cotação atual · test")
+        );
     }
 
     #[test]
@@ -527,7 +573,10 @@ mod tests {
 
     #[test]
     fn arithmetic_across_currencies() {
-        assert_eq!(convert("10 usd + 8 eur em brl", now().timestamp()).value, "R$ 100,00");
+        assert_eq!(
+            convert("10 usd + 8 eur em brl", now().timestamp()).value,
+            "R$ 100,00"
+        );
     }
 
     #[test]

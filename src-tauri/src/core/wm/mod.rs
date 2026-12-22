@@ -33,7 +33,9 @@ pub async fn window_action(app: tauri::AppHandle, action: Action) -> Result<(), 
             return Err(reason.into());
         }
         // Validate while the launcher is still visible to show the error.
-        tauri::async_runtime::spawn_blocking(x11::check_target).await.map_err(|e| e.to_string())??;
+        tauri::async_runtime::spawn_blocking(x11::check_target)
+            .await
+            .map_err(|e| e.to_string())??;
         // Hide the launcher first (and wait for it), so the arranged window
         // gets focus back.
         let (tx, rx) = std::sync::mpsc::channel();

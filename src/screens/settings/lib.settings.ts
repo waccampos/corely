@@ -1,11 +1,21 @@
 /** Display tokens for keys whose `KeyboardEvent.key` isn't a single char. */
 export const KEY_DISPLAY: Record<string, string> = {
-  " ": "Espaço", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
-  Enter: "↵", Escape: "Esc", Tab: "⇥", Backspace: "⌫", Delete: "⌦",
+  " ": "Espaço",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  Enter: "↵",
+  Escape: "Esc",
+  Tab: "⇥",
+  Backspace: "⌫",
+  Delete: "⌦",
 };
 
 /** Keyboard event → display tokens (⌃ ⌥ ⇧ ⌘ + key); null for modifiers alone. */
-export function captureCombo(e: Pick<KeyboardEvent, "ctrlKey" | "altKey" | "shiftKey" | "metaKey" | "key">): string[] | null {
+export function captureCombo(
+  e: Pick<KeyboardEvent, "ctrlKey" | "altKey" | "shiftKey" | "metaKey" | "key">,
+): string[] | null {
   const mods: string[] = [];
   if (e.ctrlKey) mods.push("⌃");
   if (e.altKey) mods.push("⌥");

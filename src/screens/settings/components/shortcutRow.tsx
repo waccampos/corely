@@ -23,13 +23,19 @@ export function ShortcutRow({
     ref.current?.focus();
     // Global shortcuts would swallow an existing combination: pause them.
     invoke("suspend_shortcuts").catch(() => {});
-    return () => { invoke("resume_shortcuts").catch(() => {}); };
+    return () => {
+      invoke("resume_shortcuts").catch(() => {});
+    };
   }, [editing]);
 
   const handleKeyDown = async (e: React.KeyboardEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.key === "Escape") { setEditing(false); setPreview([]); return; }
+    if (e.key === "Escape") {
+      setEditing(false);
+      setPreview([]);
+      return;
+    }
     const combo = captureCombo(e);
     if (!combo) {
       // Modifiers held so far: show them while waiting for the key.
@@ -54,25 +60,39 @@ export function ShortcutRow({
             role="textbox"
             aria-label={`Novo atalho para ${action}`}
             onKeyDown={handleKeyDown}
-            onBlur={() => { setEditing(false); setPreview([]); }}
+            onBlur={() => {
+              setEditing(false);
+              setPreview([]);
+            }}
             className="flex gap-1 items-center px-2 py-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-dim)] min-w-[80px] outline-none cursor-text"
           >
-            {preview.length > 0
-              ? preview.map((k, i) => <Kbd key={i}>{k}</Kbd>)
-              : <span className="text-[10px] text-zinc-500 whitespace-nowrap">Pressione a combinação…</span>}
+            {preview.length > 0 ? (
+              preview.map((k, i) => <Kbd key={i}>{k}</Kbd>)
+            ) : (
+              <span className="text-[10px] text-zinc-500 whitespace-nowrap">Pressione a combinação…</span>
+            )}
           </div>
         ) : (
           <button
-            onClick={() => { setError(null); setEditing(true); }}
+            onClick={() => {
+              setError(null);
+              setEditing(true);
+            }}
             title="Clique para editar"
             aria-label={`Editar atalho ${action}`}
             className="flex gap-1 hover:opacity-60 transition-opacity"
           >
-            {keys.map((k, i) => <Kbd key={i}>{k}</Kbd>)}
+            {keys.map((k, i) => (
+              <Kbd key={i}>{k}</Kbd>
+            ))}
           </button>
         )}
       </div>
-      {error && <div role="alert" className="text-[11px] text-red-500 mt-1">{error}</div>}
+      {error && (
+        <div role="alert" className="text-[11px] text-red-500 mt-1">
+          {error}
+        </div>
+      )}
     </div>
   );
 }

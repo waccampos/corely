@@ -125,8 +125,15 @@ impl Orchestrator for FileEntry {
 }
 
 const SKIP_DIRS: &[&str] = &[
-    "node_modules", "target", ".git", ".cache", ".cargo",
-    "vendor", "__pycache__", ".npm", ".rustup",
+    "node_modules",
+    "target",
+    ".git",
+    ".cache",
+    ".cargo",
+    "vendor",
+    "__pycache__",
+    ".npm",
+    ".rustup",
 ];
 
 fn walk_search(dir: &Path, query: &str, depth: usize, results: &mut Vec<LauncherItem>) {
@@ -240,7 +247,10 @@ fn get_system_commands() -> Vec<LauncherItem> {
     .map(|(id, name, exec)| {
         let mut cmd = SystemCommand::new(id.into(), name.into(), exec.into());
         let (keywords, confirm): (&[&str], bool) = match id {
-            "system.shutdown" => (&["shutdown", "power off", "desligar computador", "encerrar"], true),
+            "system.shutdown" => (
+                &["shutdown", "power off", "desligar computador", "encerrar"],
+                true,
+            ),
             "system.reboot" => (&["reboot", "restart", "reiniciar computador"], true),
             "system.suspend" => (&["suspend", "sleep", "dormir", "hibernar"], true),
             "system.lock" => (&["lock", "lock screen", "bloquear", "travar tela"], false),
@@ -273,7 +283,10 @@ pub fn get_apps() -> Vec<LauncherItem> {
 
             let exec = info.executable().to_string_lossy().to_string();
             let icon = info.icon().as_ref().and_then(resolve_icon_from_gio);
-            let description = info.description().map(|d| d.to_string()).filter(|d| !d.is_empty());
+            let description = info
+                .description()
+                .map(|d| d.to_string())
+                .filter(|d| !d.is_empty());
 
             let mut keywords: Vec<String> = Vec::new();
             if let Ok(desktop) = info.clone().downcast::<gio::DesktopAppInfo>() {
@@ -323,8 +336,12 @@ pub fn open_path(path: String) -> Result<(), String> {
         return Err(format!("Arquivo não encontrado: {path}"));
     }
     let uri = gio::File::for_path(p).uri();
-    gio::AppInfo::launch_default_for_uri(&uri, gio::AppLaunchContext::NONE)
-        .map_err(|e| format!("Não foi possível abrir {}: {e}", p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()))
+    gio::AppInfo::launch_default_for_uri(&uri, gio::AppLaunchContext::NONE).map_err(|e| {
+        format!(
+            "Não foi possível abrir {}: {e}",
+            p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()
+        )
+    })
 }
 
 fn resolve_icon_from_gio(icon: &gio::Icon) -> Option<String> {
@@ -348,10 +365,7 @@ fn resolve_icon(icon: &str) -> Option<String> {
     }
 
     let image_exts = ["png", "svg", "xpm", "jpg"];
-    let last_ext = Path::new(icon)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("");
+    let last_ext = Path::new(icon).extension().and_then(|e| e.to_str()).unwrap_or("");
     let stem: &str = if image_exts.contains(&last_ext) {
         Path::new(icon)
             .file_stem()
@@ -443,16 +457,20 @@ mod tests {
 
     #[test]
     fn open_path_refuses_missing_files() {
-        assert!(open_path("/nao/existe/arquivo.txt".into()).unwrap_err().contains("não encontrado"));
+        assert!(open_path("/nao/existe/arquivo.txt".into())
+            .unwrap_err()
+            .contains("não encontrado"));
     }
 
     #[test]
     fn destructive_system_commands_need_confirmation() {
         let cmds = get_system_commands();
-        let confirm = |id: &str| cmds.iter().find_map(|c| match c {
-            LauncherItem::System(s) if s.id == id => Some(s.confirm),
-            _ => None,
-        });
+        let confirm = |id: &str| {
+            cmds.iter().find_map(|c| match c {
+                LauncherItem::System(s) if s.id == id => Some(s.confirm),
+                _ => None,
+            })
+        };
         assert_eq!(confirm("system.shutdown"), Some(true));
         assert_eq!(confirm("system.reboot"), Some(true));
         assert_eq!(confirm("system.suspend"), Some(true));

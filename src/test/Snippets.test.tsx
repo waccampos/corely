@@ -32,7 +32,9 @@ const search = () => screen.getByPlaceholderText("Buscar apps, arquivos, ações
 describe("lib.snippets", () => {
   it("expande placeholders em português e inglês", () => {
     expect(expandSnippet("{data} {hora} | {date} {time}", ctx)).toBe("21/12/2026 09:05 | 21/12/2026 09:05");
-    expect(expandSnippet("{datahora} {iso} {diasemana}", ctx)).toBe("21/12/2026 09:05 2026-12-21 segunda-feira");
+    expect(expandSnippet("{datahora} {iso} {diasemana}", ctx)).toBe(
+      "21/12/2026 09:05 2026-12-21 segunda-feira",
+    );
     expect(expandSnippet("{clipboard}/{uuid}/{CLIPBOARD}", ctx)).toBe("colado/UUID/colado");
   });
 
@@ -41,7 +43,9 @@ describe("lib.snippets", () => {
   });
 
   it("nomes do Object.prototype não são placeholders", () => {
-    expect(expandSnippet("{constructor} {toString} {valueOf}", ctx)).toBe("{constructor} {toString} {valueOf}");
+    expect(expandSnippet("{constructor} {toString} {valueOf}", ctx)).toBe(
+      "{constructor} {toString} {valueOf}",
+    );
   });
 
   it("busca por conteúdo ignora nomes de placeholder", () => {
@@ -52,7 +56,7 @@ describe("lib.snippets", () => {
     const a = expandSnippet("{uuid}", { ...ctx, uuid: uuidV4 });
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(expandSnippet("{uuid} {uuid}", { ...ctx, uuid: uuidV4 }).split(" ")[0]).not.toBe(
-      expandSnippet("{uuid} {uuid}", { ...ctx, uuid: uuidV4 }).split(" ")[1]
+      expandSnippet("{uuid} {uuid}", { ...ctx, uuid: uuidV4 }).split(" ")[1],
     );
   });
 
@@ -70,24 +74,36 @@ describe("lib.snippets", () => {
     expect(validateSnippet(draft, DEFAULT_SNIPPETS)).toMatch(/já existe/);
     expect(validateSnippet(draft, DEFAULT_SNIPPETS, "signature")).toBeNull();
     expect(validateSnippet({ ...draft, keyword: "novo", content: "" }, DEFAULT_SNIPPETS)).toMatch(/vazio/);
-    expect(validateSnippet({ ...draft, keyword: "novo", content: "   \n " }, DEFAULT_SNIPPETS)).toMatch(/vazio/);
+    expect(validateSnippet({ ...draft, keyword: "novo", content: "   \n " }, DEFAULT_SNIPPETS)).toMatch(
+      /vazio/,
+    );
     expect(sanitizeSnippet(null)).toBeNull();
-    expect(sanitizeSnippet({ id: "a", keyword: " A B ", name: "n", content: "c" })).toEqual({ id: "a", keyword: "ab", name: "n", content: "c" });
+    expect(sanitizeSnippet({ id: "a", keyword: " A B ", name: "n", content: "c" })).toEqual({
+      id: "a",
+      keyword: "ab",
+      name: "n",
+      content: "c",
+    });
   });
 });
 
 describe("Snippets no launcher", () => {
   it("palavra-chave exata vai ao topo e Enter copia o texto expandido", async () => {
-    localStorage.setItem("corely-snippets", JSON.stringify([
-      { id: "c", keyword: "cl", name: "Citar clipboard", content: "> {clipboard}" },
-    ]));
+    localStorage.setItem(
+      "corely-snippets",
+      JSON.stringify([{ id: "c", keyword: "cl", name: "Citar clipboard", content: "> {clipboard}" }]),
+    );
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "cl");
     expect(await screen.findByText("Citar clipboard")).toBeTruthy();
     await user.keyboard("{Enter}");
     await vi.waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("write_clipboard", { text: "> texto do clipboard" })
+      expect(mockInvoke).toHaveBeenCalledWith("write_clipboard", { text: "> texto do clipboard" }),
     );
     expect(mockInvoke).toHaveBeenCalledWith("hide_window");
   });
@@ -97,11 +113,17 @@ describe("Snippets no launcher", () => {
       Promise.resolve(
         cmd === "get_items"
           ? [{ type: "app", id: "sigil", name: "Sigil", exec: "sigil", icon: null, description: null }]
-          : cmd === "get_clipboard_history" ? [] : null
-      )
+          : cmd === "get_clipboard_history"
+            ? []
+            : null,
+      ),
     );
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await screen.findByText("Sigil");
     await user.type(search(), "si");
     expect(await screen.findByText("Assinatura de e-mail")).toBeTruthy();
@@ -114,11 +136,17 @@ describe("Snippets no launcher", () => {
       Promise.resolve(
         cmd === "get_items"
           ? [{ type: "app", id: "sigil", name: "Sigil", exec: "sigil", icon: null, description: null }]
-          : cmd === "get_clipboard_history" ? [] : null
-      )
+          : cmd === "get_clipboard_history"
+            ? []
+            : null,
+      ),
     );
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await screen.findByText("Sigil");
     await user.type(search(), "sig");
     expect(await screen.findByText("Assinatura de e-mail")).toBeTruthy();
@@ -134,7 +162,11 @@ describe("Snippets no launcher", () => {
       return Promise.resolve(null);
     });
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "uuid");
     await screen.findByText("UUID novo");
     await user.keyboard("{Enter}");
@@ -143,18 +175,29 @@ describe("Snippets no launcher", () => {
   });
 
   it("ids duplicados no armazenamento são descartados", async () => {
-    localStorage.setItem("corely-snippets", JSON.stringify([
-      { id: "a", keyword: "aa", name: "Primeiro", content: "1" },
-      { id: "a", keyword: "bb", name: "Clone", content: "2" },
-    ]));
-    render(<AppProvider><SnippetsScreen /></AppProvider>);
+    localStorage.setItem(
+      "corely-snippets",
+      JSON.stringify([
+        { id: "a", keyword: "aa", name: "Primeiro", content: "1" },
+        { id: "a", keyword: "bb", name: "Clone", content: "2" },
+      ]),
+    );
+    render(
+      <AppProvider>
+        <SnippetsScreen />
+      </AppProvider>,
+    );
     expect(screen.getAllByText("Primeiro").length).toBeGreaterThan(0);
     expect(screen.queryByText("Clone")).toBeNull();
   });
 
   it("não lê o clipboard quando o snippet não usa {clipboard}", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><LauncherScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <LauncherScreen />
+      </AppProvider>,
+    );
     await user.type(search(), "uuid");
     await screen.findByText("UUID novo");
     await user.keyboard("{Enter}");
@@ -166,7 +209,11 @@ describe("Snippets no launcher", () => {
 describe("Tela de Snippets", () => {
   it("cria, edita e exclui um snippet", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><SnippetsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <SnippetsScreen />
+      </AppProvider>,
+    );
 
     await user.click(screen.getByLabelText("Novo snippet"));
     await user.type(screen.getByLabelText("Nome"), "Endereço");
@@ -188,7 +235,11 @@ describe("Tela de Snippets", () => {
 
   it("trocar de snippet salva a edição pendente", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><SnippetsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <SnippetsScreen />
+      </AppProvider>,
+    );
     // "Data de hoje" is selected first.
     await user.clear(screen.getByLabelText("Nome"));
     await user.type(screen.getByLabelText("Nome"), "Hoje");
@@ -200,7 +251,11 @@ describe("Tela de Snippets", () => {
 
   it("edição inválida bloqueia a troca e mostra o erro", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><SnippetsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <SnippetsScreen />
+      </AppProvider>,
+    );
     await user.clear(screen.getByLabelText("Palavra-chave"));
     await user.type(screen.getByLabelText("Palavra-chave"), "uuid");
     await user.click(screen.getByText("UUID novo"));
@@ -210,7 +265,11 @@ describe("Tela de Snippets", () => {
 
   it("insere placeholder e mostra erro de validação", async () => {
     const user = userEvent.setup();
-    render(<AppProvider><SnippetsScreen /></AppProvider>);
+    render(
+      <AppProvider>
+        <SnippetsScreen />
+      </AppProvider>,
+    );
     await user.click(screen.getByLabelText("Novo snippet"));
     await user.click(screen.getByRole("button", { name: "{data}" }));
     expect((screen.getByLabelText("Conteúdo") as HTMLTextAreaElement).value).toBe("{data}");

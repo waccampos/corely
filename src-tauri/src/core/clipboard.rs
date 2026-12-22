@@ -49,9 +49,29 @@ fn classify(s: &str) -> &'static str {
         return "url";
     }
     let code_hints = [
-        "fn ", "let ", "const ", "var ", "function ", "class ", "import ", "from ",
-        "def ", "sudo ", "apt ", "git ", "npm ", "cargo ", "docker ",
-        "#!/", "=>", "->", "::", "//", "/*", ") {", "() {",
+        "fn ",
+        "let ",
+        "const ",
+        "var ",
+        "function ",
+        "class ",
+        "import ",
+        "from ",
+        "def ",
+        "sudo ",
+        "apt ",
+        "git ",
+        "npm ",
+        "cargo ",
+        "docker ",
+        "#!/",
+        "=>",
+        "->",
+        "::",
+        "//",
+        "/*",
+        ") {",
+        "() {",
     ];
     if code_hints.iter().any(|h| s.contains(h)) {
         return "code";
@@ -200,8 +220,22 @@ pub fn is_terminal_class(class: &str) -> bool {
     let c = class.to_lowercase();
     c.contains("term")
         || [
-            "kgx", "console", "konsole", "kitty", "alacritty", "tilix", "ptyxis", "ghostty",
-            "guake", "tilda", "foot", "warp", "urxvt", "rxvt", "st-256color", "blackbox",
+            "kgx",
+            "console",
+            "konsole",
+            "kitty",
+            "alacritty",
+            "tilix",
+            "ptyxis",
+            "ghostty",
+            "guake",
+            "tilda",
+            "foot",
+            "warp",
+            "urxvt",
+            "rxvt",
+            "st-256color",
+            "blackbox",
         ]
         .iter()
         .any(|t| c == *t || c.ends_with(&format!(".{t}")))
@@ -223,7 +257,12 @@ fn send_ctrl_v() -> Option<()> {
 
     // The window that got focus back is the one receiving the paste.
     let terminal = (|| {
-        let active = conn.intern_atom(false, b"_NET_ACTIVE_WINDOW").ok()?.reply().ok()?.atom;
+        let active = conn
+            .intern_atom(false, b"_NET_ACTIVE_WINDOW")
+            .ok()?
+            .reply()
+            .ok()?
+            .atom;
         let win = conn
             .get_property(false, root, active, AtomEnum::WINDOW, 0, 1)
             .ok()?
@@ -237,7 +276,12 @@ fn send_ctrl_v() -> Option<()> {
             .reply()
             .ok()?;
         // WM_CLASS is "instance\0class\0".
-        Some(class.value.split(|b| *b == 0).any(|part| is_terminal_class(&String::from_utf8_lossy(part))))
+        Some(
+            class
+                .value
+                .split(|b| *b == 0)
+                .any(|part| is_terminal_class(&String::from_utf8_lossy(part))),
+        )
     })()
     .unwrap_or(false);
 
@@ -257,10 +301,12 @@ fn send_ctrl_v() -> Option<()> {
     }
     keys.push(v);
     for &key in &keys {
-        conn.xtest_fake_input(KEY_PRESS_EVENT, key, x11rb::CURRENT_TIME, root, 0, 0, 0).ok()?;
+        conn.xtest_fake_input(KEY_PRESS_EVENT, key, x11rb::CURRENT_TIME, root, 0, 0, 0)
+            .ok()?;
     }
     for &key in keys.iter().rev() {
-        conn.xtest_fake_input(KEY_RELEASE_EVENT, key, x11rb::CURRENT_TIME, root, 0, 0, 0).ok()?;
+        conn.xtest_fake_input(KEY_RELEASE_EVENT, key, x11rb::CURRENT_TIME, root, 0, 0, 0)
+            .ok()?;
     }
     conn.flush().ok()?;
     conn.get_input_focus().ok()?.reply().ok()?;
@@ -288,24 +334,58 @@ mod tests {
         let mut hist = history().lock().unwrap();
         hist.clear();
         for (id, c) in [(901, "a"), (902, "b")] {
-            hist.push(ClipItem { id, item_type: "text".into(), content: c.into(), timestamp: 0 });
+            hist.push(ClipItem {
+                id,
+                item_type: "text".into(),
+                content: c.into(),
+                timestamp: 0,
+            });
         }
         drop(hist);
-        let removed = ClipItem { id: 903, item_type: "text".into(), content: "x".into(), timestamp: 0 };
+        let removed = ClipItem {
+            id: 903,
+            item_type: "text".into(),
+            content: "x".into(),
+            timestamp: 0,
+        };
         restore_clipboard_item(removed.clone(), 1);
         restore_clipboard_item(removed, 1);
-        let contents: Vec<String> = history().lock().unwrap().iter().map(|i| i.content.clone()).collect();
+        let contents: Vec<String> = history()
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|i| i.content.clone())
+            .collect();
         assert_eq!(contents, vec!["a", "x", "b"]);
         history().lock().unwrap().clear();
     }
 
     #[test]
     fn recognizes_terminals() {
-        for t in ["gnome-terminal-server", "Gnome-terminal", "kgx", "org.gnome.Console", "konsole", "kitty",
-                  "Alacritty", "xfce4-terminal", "Tilix", "com.mitchellh.ghostty", "org.gnome.Ptyxis", "XTerm"] {
+        for t in [
+            "gnome-terminal-server",
+            "Gnome-terminal",
+            "kgx",
+            "org.gnome.Console",
+            "konsole",
+            "kitty",
+            "Alacritty",
+            "xfce4-terminal",
+            "Tilix",
+            "com.mitchellh.ghostty",
+            "org.gnome.Ptyxis",
+            "XTerm",
+        ] {
             assert!(is_terminal_class(t), "{t}");
         }
-        for app in ["gedit", "org.gnome.TextEditor", "firefox", "Code", "Navigator", "google-chrome"] {
+        for app in [
+            "gedit",
+            "org.gnome.TextEditor",
+            "firefox",
+            "Code",
+            "Navigator",
+            "google-chrome",
+        ] {
             assert!(!is_terminal_class(app), "{app}");
         }
     }

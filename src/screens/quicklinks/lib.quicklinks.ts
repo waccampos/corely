@@ -12,16 +12,31 @@ import { hasStringFields } from "@/hooks/useStoredList";
 export const QUICKLINKS_KEY = "corely-quicklinks";
 
 export const DEFAULT_QUICKLINKS: Quicklink[] = [
-  { id: "google",    keyword: "g",      name: "Google",          url: "https://www.google.com/search?q={query}" },
-  { id: "ddg",       keyword: "ddg",    name: "DuckDuckGo",      url: "https://duckduckgo.com/?q={query}" },
-  { id: "youtube",   keyword: "yt",     name: "YouTube",         url: "https://www.youtube.com/results?search_query={query}" },
-  { id: "github",    keyword: "gh",     name: "GitHub",          url: "https://github.com/search?q={query}" },
-  { id: "wikipedia", keyword: "wiki",   name: "Wikipédia",       url: "https://pt.wikipedia.org/w/index.php?search={query}" },
-  { id: "maps",      keyword: "maps",   name: "Google Maps",     url: "https://www.google.com/maps/search/{query}" },
-  { id: "translate", keyword: "tr",     name: "Google Tradutor", url: "https://translate.google.com/?sl=auto&tl=pt&text={query}" },
-  { id: "npm",       keyword: "npm",    name: "npm",             url: "https://www.npmjs.com/search?q={query}" },
-  { id: "crates",    keyword: "crates", name: "crates.io",       url: "https://crates.io/search?q={query}" },
-  { id: "mdn",       keyword: "mdn",    name: "MDN",             url: "https://developer.mozilla.org/pt-BR/search?q={query}" },
+  { id: "google", keyword: "g", name: "Google", url: "https://www.google.com/search?q={query}" },
+  { id: "ddg", keyword: "ddg", name: "DuckDuckGo", url: "https://duckduckgo.com/?q={query}" },
+  {
+    id: "youtube",
+    keyword: "yt",
+    name: "YouTube",
+    url: "https://www.youtube.com/results?search_query={query}",
+  },
+  { id: "github", keyword: "gh", name: "GitHub", url: "https://github.com/search?q={query}" },
+  {
+    id: "wikipedia",
+    keyword: "wiki",
+    name: "Wikipédia",
+    url: "https://pt.wikipedia.org/w/index.php?search={query}",
+  },
+  { id: "maps", keyword: "maps", name: "Google Maps", url: "https://www.google.com/maps/search/{query}" },
+  {
+    id: "translate",
+    keyword: "tr",
+    name: "Google Tradutor",
+    url: "https://translate.google.com/?sl=auto&tl=pt&text={query}",
+  },
+  { id: "npm", keyword: "npm", name: "npm", url: "https://www.npmjs.com/search?q={query}" },
+  { id: "crates", keyword: "crates", name: "crates.io", url: "https://crates.io/search?q={query}" },
+  { id: "mdn", keyword: "mdn", name: "MDN", url: "https://developer.mozilla.org/pt-BR/search?q={query}" },
 ];
 
 const PLACEHOLDER = /\{query\}/g;
@@ -83,7 +98,12 @@ export interface QuicklinkMatch {
  * "g gatos" → search Google for "gatos"; "gh" → open GitHub; "you" → suggest
  * YouTube by name. Only links whose keyword is typed exactly get a term.
  */
-export function matchQuicklinks(links: Quicklink[], keyword: string, term: string, hadSpace: boolean): QuicklinkMatch[] {
+export function matchQuicklinks(
+  links: Quicklink[],
+  keyword: string,
+  term: string,
+  hadSpace: boolean,
+): QuicklinkMatch[] {
   const kw = keyword.toLowerCase();
   if (!kw) return [];
   const exact = links.filter((l) => l.keyword === kw);
@@ -92,7 +112,9 @@ export function matchQuicklinks(links: Quicklink[], keyword: string, term: strin
     : [
         ...exact,
         ...links.filter(
-          (l) => l.keyword !== kw && (l.keyword.startsWith(kw) || (kw.length >= 2 && l.name.toLowerCase().includes(kw)))
+          (l) =>
+            l.keyword !== kw &&
+            (l.keyword.startsWith(kw) || (kw.length >= 2 && l.name.toLowerCase().includes(kw))),
         ),
       ].map((link) => ({ link, term: "", url: buildUrl(link, "") }));
   return matches.filter((m) => isValidUrl(m.url));
@@ -100,5 +122,7 @@ export function matchQuicklinks(links: Quicklink[], keyword: string, term: strin
 
 /** The link used for the "Buscar na web" fallback at the bottom. */
 export function fallbackLink(links: Quicklink[]): Quicklink | undefined {
-  return links.find((l) => l.keyword === "g" && hasPlaceholder(l.url)) ?? links.find((l) => hasPlaceholder(l.url));
+  return (
+    links.find((l) => l.keyword === "g" && hasPlaceholder(l.url)) ?? links.find((l) => hasPlaceholder(l.url))
+  );
 }

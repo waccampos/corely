@@ -198,12 +198,30 @@ mod tests {
 
     #[test]
     fn translates_words_and_phrases() {
-        assert_eq!(translate("5 quilômetros em metros").as_deref(), Some("5 kilometers em meters"));
-        assert_eq!(translate("2 colheres de sopa em colher de chá").as_deref(), Some("2 tablespoons em teaspoons"));
-        assert_eq!(translate("30 graus em fahrenheit").as_deref(), Some("30 celsius em fahrenheit"));
-        assert_eq!(translate("86 graus f em celsius").as_deref(), Some("86 fahrenheit em celsius"));
-        assert_eq!(translate("90 graus em radianos").as_deref(), Some("90 degrees em radians"));
-        assert_eq!(translate("10 metros quadrados em pés quadrados").as_deref(), Some("10 square meters em square feet"));
+        assert_eq!(
+            translate("5 quilômetros em metros").as_deref(),
+            Some("5 kilometers em meters")
+        );
+        assert_eq!(
+            translate("2 colheres de sopa em colher de chá").as_deref(),
+            Some("2 tablespoons em teaspoons")
+        );
+        assert_eq!(
+            translate("30 graus em fahrenheit").as_deref(),
+            Some("30 celsius em fahrenheit")
+        );
+        assert_eq!(
+            translate("86 graus f em celsius").as_deref(),
+            Some("86 fahrenheit em celsius")
+        );
+        assert_eq!(
+            translate("90 graus em radianos").as_deref(),
+            Some("90 degrees em radians")
+        );
+        assert_eq!(
+            translate("10 metros quadrados em pés quadrados").as_deref(),
+            Some("10 square meters em square feet")
+        );
         assert_eq!(translate("100 km por hora").as_deref(), Some("100 km per hours"));
         assert_eq!(translate("10% de 200").as_deref(), Some("10% of 200"));
     }
@@ -219,8 +237,14 @@ mod tests {
     fn localizes_results() {
         assert_eq!(localize_output("5000 meters"), "5000 metros");
         assert_eq!(localize_output("1 meter"), "1 metro");
-        assert_eq!(localize_output("approx. 107.639104168 feet^2"), "aprox. 107.639104168 pés²");
-        assert_eq!(localize_output("approx. 27.78 meters / second"), "aprox. 27.78 metros / segundo");
+        assert_eq!(
+            localize_output("approx. 107.639104168 feet^2"),
+            "aprox. 107.639104168 pés²"
+        );
+        assert_eq!(
+            localize_output("approx. 27.78 meters / second"),
+            "aprox. 27.78 metros / segundo"
+        );
         assert_eq!(localize_output("9 teaspoons"), "9 colheres de chá");
         assert_eq!(localize_output("86 fahrenheit"), "86 fahrenheit");
     }

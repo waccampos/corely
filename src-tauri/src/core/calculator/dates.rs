@@ -20,8 +20,18 @@ const WEEKDAYS_PT: [&str; 7] = [
     "domingo",
 ];
 const MONTHS_PT: [&str; 12] = [
-    "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
-    "outubro", "novembro", "dezembro",
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
 ];
 
 fn weekday_from(word: &str) -> Option<Weekday> {
@@ -58,7 +68,10 @@ fn parse_literal(s: &str, today: NaiveDate, partial: bool) -> Option<NaiveDate> 
         return None;
     }
     let parts: Vec<&str> = s.split('/').collect();
-    if !parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())) {
+    if !parts
+        .iter()
+        .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+    {
         return None;
     }
     let (d, m) = (parts.first()?.parse().ok()?, parts.get(1)?.parse().ok()?);
@@ -147,7 +160,11 @@ fn parse_ops(s: &str) -> Option<Vec<(i64, Unit)>> {
 fn apply(date: NaiveDate, n: i64, unit: Unit) -> Option<NaiveDate> {
     let months = |m: i64| {
         let abs = Months::new(u32::try_from(m.unsigned_abs()).ok()?);
-        if m >= 0 { date.checked_add_months(abs) } else { date.checked_sub_months(abs) }
+        if m >= 0 {
+            date.checked_add_months(abs)
+        } else {
+            date.checked_sub_months(abs)
+        }
     };
     match unit {
         Unit::Day => date.checked_add_signed(Duration::try_days(n)?),
@@ -178,8 +195,11 @@ fn relative(d: NaiveDate, today: NaiveDate) -> String {
 }
 
 fn date_result(q: &str, d: NaiveDate, today: NaiveDate) -> CalcResult {
-    CalcResult::new(Kind::Date, q, d.format("%d/%m/%Y").to_string())
-        .with_detail(format!("{} · {}", long_date(d), relative(d, today)))
+    CalcResult::new(Kind::Date, q, d.format("%d/%m/%Y").to_string()).with_detail(format!(
+        "{} · {}",
+        long_date(d),
+        relative(d, today)
+    ))
 }
 
 fn weeks_and_days(days: i64) -> String {
@@ -187,7 +207,11 @@ fn weeks_and_days(days: i64) -> String {
     match (w, d) {
         (0, _) => plural(days.abs(), "dia", "dias"),
         (_, 0) => plural(w, "semana", "semanas"),
-        _ => format!("{} e {}", plural(w, "semana", "semanas"), plural(d, "dia", "dias")),
+        _ => format!(
+            "{} e {}",
+            plural(w, "semana", "semanas"),
+            plural(d, "dia", "dias")
+        ),
     }
 }
 
@@ -197,7 +221,15 @@ pub fn evaluate(query: &str, today: NaiveDate) -> Option<CalcResult> {
     // "dias até natal", "days until 01/03/2027"
     let until = strip_any_prefix(
         &q,
-        &["quantos dias ate ", "quantos dias para ", "dias ate ", "dias para o ", "dias para ", "days until ", "days till "],
+        &[
+            "quantos dias ate ",
+            "quantos dias para ",
+            "dias ate ",
+            "dias para o ",
+            "dias para ",
+            "days until ",
+            "days till ",
+        ],
     );
     if let Some(target) = until {
         let d = parse_anchor(target, today, true)?;
@@ -208,8 +240,11 @@ pub fn evaluate(query: &str, today: NaiveDate) -> Option<CalcResult> {
             format!("{} atrás", plural(-n, "dia", "dias"))
         };
         return Some(
-            CalcResult::new(Kind::Date, query.trim(), value)
-                .with_detail(format!("{} · {}", long_date(d), weeks_and_days(n))),
+            CalcResult::new(Kind::Date, query.trim(), value).with_detail(format!(
+                "{} · {}",
+                long_date(d),
+                weeks_and_days(n)
+            )),
         );
     }
 
@@ -265,7 +300,10 @@ mod tests {
         assert_eq!(val("hoje").as_deref(), Some("22/12/2026"));
         assert_eq!(val("Amanhã").as_deref(), Some("23/12/2026"));
         assert_eq!(val("yesterday").as_deref(), Some("21/12/2026"));
-        assert_eq!(eval("hoje").unwrap().1, "terça-feira, 22 de dezembro de 2026 · hoje");
+        assert_eq!(
+            eval("hoje").unwrap().1,
+            "terça-feira, 22 de dezembro de 2026 · hoje"
+        );
     }
 
     #[test]
@@ -286,7 +324,10 @@ mod tests {
         assert_eq!(val("days until new year").as_deref(), Some("10 dias"));
         assert_eq!(val("quantos dias até 01/03/2027").as_deref(), Some("69 dias"));
         assert_eq!(val("dias até 20/12/2026").as_deref(), Some("2 dias atrás"));
-        assert!(eval("quantos dias até 01/03/2027").unwrap().1.ends_with("9 semanas e 6 dias"));
+        assert!(eval("quantos dias até 01/03/2027")
+            .unwrap()
+            .1
+            .ends_with("9 semanas e 6 dias"));
     }
 
     #[test]
@@ -307,7 +348,16 @@ mod tests {
 
     #[test]
     fn leaves_math_and_searches_alone() {
-        for q in ["25/12", "10/2", "2+2", "hoje é dia", "firefox", "dias", "hora em tokyo", "32/13/2026"] {
+        for q in [
+            "25/12",
+            "10/2",
+            "2+2",
+            "hoje é dia",
+            "firefox",
+            "dias",
+            "hora em tokyo",
+            "32/13/2026",
+        ] {
             assert_eq!(val(q), None, "{q}");
         }
     }

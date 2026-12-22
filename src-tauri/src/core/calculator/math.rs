@@ -200,7 +200,11 @@ pub fn present(value: &str, comma_input: bool) -> String {
 /// fend's full (non-preview) evaluation error for `expr`, if any.
 fn eval_error(expr: &str, comma: bool) -> Option<String> {
     let mut ctx = Context::new();
-    ctx.set_decimal_separator_style(if comma { DecimalSeparatorStyle::Comma } else { DecimalSeparatorStyle::Dot });
+    ctx.set_decimal_separator_style(if comma {
+        DecimalSeparatorStyle::Comma
+    } else {
+        DecimalSeparatorStyle::Dot
+    });
     let deadline = Deadline(Instant::now() + EVAL_BUDGET);
     fend_core::evaluate_with_interrupt(expr, &mut ctx, &deadline).err()
 }
@@ -214,7 +218,11 @@ pub fn evaluate(query: &str) -> Option<CalcResult> {
     let translated = units_pt::translate(query);
     let expr = normalize(translated.as_deref().unwrap_or(query));
     let comma = uses_decimal_comma(&expr);
-    let shown = if translated.is_some() { query.trim().to_string() } else { expr.clone() };
+    let shown = if translated.is_some() {
+        query.trim().to_string()
+    } else {
+        expr.clone()
+    };
 
     // Mid-typing tolerance: "2+2+" keeps showing 4. A result equal to the
     // input ("100" → "100") is never shown.
@@ -224,12 +232,20 @@ pub fn evaluate(query: &str) -> Option<CalcResult> {
             if same_text(&value, attempt) {
                 return None;
             }
-            let value = if translated.is_some() { units_pt::localize_output(&value) } else { value };
+            let value = if translated.is_some() {
+                units_pt::localize_output(&value)
+            } else {
+                value
+            };
             let value = present(&value.replacen("aprox.", "approx.", 1), comma);
             return Some(CalcResult::new(Kind::Math, shown, value));
         }
         if eval_error(attempt, comma).is_some_and(|e| e.contains("division by zero")) {
-            return Some(CalcResult::new(Kind::Error, shown, "Não é possível dividir por zero"));
+            return Some(CalcResult::new(
+                Kind::Error,
+                shown,
+                "Não é possível dividir por zero",
+            ));
         }
         let trimmed = attempt.trim_end_matches([' ', '+', '-', '*', '/', '^', '(', ',', '.', '=']);
         if trimmed == attempt || trimmed.is_empty() {
@@ -254,7 +270,10 @@ mod tests {
         assert_eq!(val("1/3").as_deref(), Some("aprox. 0,3333"));
         assert_eq!(val("1/4").as_deref(), Some("0,25"));
         assert_eq!(val("2^0.5").as_deref(), Some("aprox. 1,4142"));
-        assert_eq!(val("100 km por hora em metros por segundo").as_deref(), Some("aprox. 27,7778 metros / segundo"));
+        assert_eq!(
+            val("100 km por hora em metros por segundo").as_deref(),
+            Some("aprox. 27,7778 metros / segundo")
+        );
         assert_eq!(present("approx. 2.00001", false), "aprox. 2");
         assert_eq!(present("0x1f", false), "0x1f");
     }
@@ -325,12 +344,20 @@ mod tests {
         assert_eq!(val("2 horas em minutos").as_deref(), Some("120 minutos"));
         assert_eq!(val("2 litros em mililitros").as_deref(), Some("2000 mililitros"));
         assert_eq!(val("30 graus em fahrenheit").as_deref(), Some("86 fahrenheit"));
-        assert_eq!(val("3 colheres de sopa em colheres de chá").as_deref(), Some("9 colheres de chá"));
-        assert_eq!(val("1 hectare em metros quadrados").as_deref(), Some("10000 metros²"));
+        assert_eq!(
+            val("3 colheres de sopa em colheres de chá").as_deref(),
+            Some("9 colheres de chá")
+        );
+        assert_eq!(
+            val("1 hectare em metros quadrados").as_deref(),
+            Some("10000 metros²")
+        );
         assert_eq!(val("2 pés em polegadas").as_deref(), Some("24 polegadas"));
         assert_eq!(val("1 ano em meses").as_deref(), Some("12 meses"));
         assert_eq!(val("10% de 200").as_deref(), Some("20"));
-        assert!(val("100 km por hora em metros por segundo").unwrap().ends_with("metros / segundo"));
+        assert!(val("100 km por hora em metros por segundo")
+            .unwrap()
+            .ends_with("metros / segundo"));
         let r = evaluate("5 quilômetros em metros").unwrap();
         assert_eq!(r.expression, "5 quilômetros em metros");
     }
@@ -349,7 +376,15 @@ mod tests {
 
     #[test]
     fn app_names_are_ignored() {
-        for q in ["firefox", "code", "spotify", "7zip", "1password", "pictures", "pinta"] {
+        for q in [
+            "firefox",
+            "code",
+            "spotify",
+            "7zip",
+            "1password",
+            "pictures",
+            "pinta",
+        ] {
             assert_eq!(val(q), None, "{q} should not be a calculation");
         }
     }
@@ -381,4 +416,3 @@ mod tests {
         assert!(val("pi * 2").is_some());
     }
 }
-

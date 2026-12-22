@@ -20,18 +20,18 @@ import { ScriptsScreen } from "@/screens/scripts";
 import { WindowsScreen } from "@/screens/windows";
 
 const SCREENS: Record<Screen, React.FC> = {
-  launcher:      LauncherScreen,
-  clipboard:     ClipboardScreen,
-  colorpicker:   ColorPickerScreen,
-  password:      PasswordScreen,
+  launcher: LauncherScreen,
+  clipboard: ClipboardScreen,
+  colorpicker: ColorPickerScreen,
+  password: PasswordScreen,
   jsonformatter: JsonFormatterScreen,
-  quicklinks:    QuicklinksScreen,
-  snippets:      SnippetsScreen,
-  processes:     ProcessesScreen,
-  emoji:         EmojiScreen,
-  scripts:       ScriptsScreen,
-  windows:       WindowsScreen,
-  settings:      SettingsScreen,
+  quicklinks: QuicklinksScreen,
+  snippets: SnippetsScreen,
+  processes: ProcessesScreen,
+  emoji: EmojiScreen,
+  scripts: ScriptsScreen,
+  windows: WindowsScreen,
+  settings: SettingsScreen,
 };
 
 function AppShell() {
@@ -42,7 +42,9 @@ function AppShell() {
     const off = listen<string>("corely://navigate", (e) => {
       if (e.payload in SCREENS) setScreen(e.payload as Screen);
     }).catch(() => () => {});
-    return () => { off.then((fn) => fn()); };
+    return () => {
+      off.then((fn) => fn());
+    };
   }, [setScreen]);
 
   // A slow script finishing after the user moved on must not hide Corely.
@@ -72,8 +74,12 @@ function AppShell() {
   const isDark = theme === "dark";
   const alpha = (transparencyAmount / 100).toFixed(2);
   const winBg = transparency
-    ? isDark ? `rgba(9,9,11,${alpha})` : `rgba(244,244,245,${alpha})`
-    : isDark ? "#09090b" : "#fafafa";
+    ? isDark
+      ? `rgba(9,9,11,${alpha})`
+      : `rgba(244,244,245,${alpha})`
+    : isDark
+      ? "#09090b"
+      : "#fafafa";
   const winBorder = isDark ? "#27272a" : "#d4d4d8";
 
   const Screen = SCREENS[screen];

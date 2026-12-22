@@ -105,8 +105,12 @@ pub fn parse_metadata(file_name: &str, path: &str, head: &str) -> ScriptInfo {
     for line in head.lines().take(HEADER_LINES) {
         // Only comment lines count: "# @corely.x", "// @corely.x", "-- @corely.x".
         let trimmed = line.trim_start();
-        let body = ["#", "//", "--", ";"].iter().find_map(|c| trimmed.strip_prefix(c));
-        let Some(rest) = body.map(str::trim_start).and_then(|b| b.strip_prefix("@corely.")) else { continue };
+        let body = ["#", "//", "--", ";"]
+            .iter()
+            .find_map(|c| trimmed.strip_prefix(c));
+        let Some(rest) = body.map(str::trim_start).and_then(|b| b.strip_prefix("@corely.")) else {
+            continue;
+        };
         let (key, value) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
         let value = value.trim();
         match key {
@@ -120,7 +124,13 @@ pub fn parse_metadata(file_name: &str, path: &str, head: &str) -> ScriptInfo {
                     _ => Mode::Silent,
                 }
             }
-            "argument" => info.argument = Some(if value.is_empty() { "argumento".into() } else { value.to_string() }),
+            "argument" => {
+                info.argument = Some(if value.is_empty() {
+                    "argumento".into()
+                } else {
+                    value.to_string()
+                })
+            }
             _ => {}
         }
     }
@@ -129,10 +139,16 @@ pub fn parse_metadata(file_name: &str, path: &str, head: &str) -> ScriptInfo {
 
 /// "limpar-downloads.sh" → "Limpar downloads".
 fn title_from_file_name(name: &str) -> String {
-    let stem = name.rsplit_once('.').map(|(s, _)| s).filter(|s| !s.is_empty()).unwrap_or(name);
+    let stem = name
+        .rsplit_once('.')
+        .map(|(s, _)| s)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(name);
     let spaced = stem.replace(['-', '_'], " ");
     let mut c = spaced.chars();
-    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+    c.next()
+        .map(|f| f.to_uppercase().chain(c).collect())
+        .unwrap_or_default()
 }
 
 fn is_executable(meta: &fs::Metadata) -> bool {
@@ -141,7 +157,9 @@ fn is_executable(meta: &fs::Metadata) -> bool {
 
 fn read_head(path: &Path) -> String {
     let mut buf = vec![0u8; 4096];
-    let n = fs::File::open(path).and_then(|mut f| f.read(&mut buf)).unwrap_or(0);
+    let n = fs::File::open(path)
+        .and_then(|mut f| f.read(&mut buf))
+        .unwrap_or(0);
     String::from_utf8_lossy(&buf[..n]).into_owned()
 }
 
@@ -154,7 +172,9 @@ fn resolve_inside(dir: &Path, path: &Path) -> Option<PathBuf> {
 }
 
 pub fn list_in(dir: &Path) -> Vec<ScriptInfo> {
-    let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
     let mut scripts: Vec<ScriptInfo> = entries
         .filter_map(Result::ok)
         .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
@@ -163,7 +183,11 @@ pub fn list_in(dir: &Path) -> Vec<ScriptInfo> {
         })
         .map(|e| {
             let path = e.path();
-            parse_metadata(&e.file_name().to_string_lossy(), &path.to_string_lossy(), &read_head(&path))
+            parse_metadata(
+                &e.file_name().to_string_lossy(),
+                &path.to_string_lossy(),
+                &read_head(&path),
+            )
         })
         .collect();
     scripts.sort_by_key(|s| s.title.to_lowercase());
@@ -242,8 +266,15 @@ fn collect(shared: &Arc<(Mutex<Capture>, Condvar)>, deadline: Instant) -> Vec<u8
 
 /// Only runs executables that live directly inside `dir` (no symlink or
 /// `..` escapes), with a timeout.
-pub fn run_in(dir: &Path, path: &str, argument: Option<&str>, timeout: Duration) -> Result<ScriptOutput, String> {
-    let dir = dir.canonicalize().map_err(|e| format!("Pasta de scripts indisponível: {e}"))?;
+pub fn run_in(
+    dir: &Path,
+    path: &str,
+    argument: Option<&str>,
+    timeout: Duration,
+) -> Result<ScriptOutput, String> {
+    let dir = dir
+        .canonicalize()
+        .map_err(|e| format!("Pasta de scripts indisponível: {e}"))?;
     let target = resolve_inside(&dir, Path::new(path))
         .ok_or_else(|| "Só é possível executar scripts da pasta de scripts do Corely.".to_string())?;
     let meta = fs::metadata(&target).map_err(|e| e.to_string())?;
@@ -256,7 +287,10 @@ pub fn run_in(dir: &Path, path: &str, argument: Option<&str>, timeout: Duration)
         if let Some(s) = script {
             cmd.arg(s);
         }
-        cmd.current_dir(&dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        cmd.current_dir(&dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         // Own process group, so a timeout also kills whatever it spawned.
         cmd.process_group(0);
         if let Some(arg) = argument {
@@ -269,7 +303,9 @@ pub fn run_in(dir: &Path, path: &str, argument: Option<&str>, timeout: Duration)
         loop {
             let result = match build(&target, None).spawn() {
                 // No shebang: run it with sh, like a shell would.
-                Err(e) if e.raw_os_error() == Some(libc::ENOEXEC) => build(Path::new("/bin/sh"), Some(&target)).spawn(),
+                Err(e) if e.raw_os_error() == Some(libc::ENOEXEC) => {
+                    build(Path::new("/bin/sh"), Some(&target)).spawn()
+                }
                 other => other,
             };
             match result {
@@ -340,7 +376,10 @@ pub async fn run_script(path: String, argument: Option<String>) -> Result<Script
 pub fn open_scripts_folder() -> Result<String, String> {
     let dir = scripts_dir().ok_or("Não foi possível localizar a pasta de configuração.")?;
     ensure_dir(&dir).map_err(|e| e.to_string())?;
-    let mut child = Command::new("xdg-open").arg(&dir).spawn().map_err(|e| e.to_string())?;
+    let mut child = Command::new("xdg-open")
+        .arg(&dir)
+        .spawn()
+        .map_err(|e| e.to_string())?;
     // Reap it so it doesn't linger as a zombie.
     std::thread::spawn(move || child.wait());
     Ok(dir.to_string_lossy().into_owned())
@@ -397,9 +436,17 @@ mod tests {
     #[test]
     fn runs_with_argument_and_captures_output() {
         let d = tmp_dir("run");
-        let p = write_script(&d, "eco.sh", "#!/bin/sh\necho \"oi $1\"\necho erro >&2\nexit 3\n", 0o755);
+        let p = write_script(
+            &d,
+            "eco.sh",
+            "#!/bin/sh\necho \"oi $1\"\necho erro >&2\nexit 3\n",
+            0o755,
+        );
         let out = run_in(&d, &p.to_string_lossy(), Some("mundo; rm -rf /"), TIMEOUT).unwrap();
-        assert_eq!(out.stdout, "oi mundo; rm -rf /\n", "argument is passed verbatim, not through a shell");
+        assert_eq!(
+            out.stdout, "oi mundo; rm -rf /\n",
+            "argument is passed verbatim, not through a shell"
+        );
         assert_eq!(out.stderr, "erro\n");
         assert_eq!(out.code, Some(3));
         assert!(!out.timed_out);
@@ -428,7 +475,9 @@ mod tests {
         std::os::unix::fs::symlink(&outside, d.join("link.sh")).unwrap();
         assert!(run_in(&d, &d.join("link.sh").to_string_lossy(), None, TIMEOUT).is_err());
         let plain = write_script(&d, "plain.sh", "echo hi\n", 0o644);
-        assert!(run_in(&d, &plain.to_string_lossy(), None, TIMEOUT).unwrap_err().contains("executável"));
+        assert!(run_in(&d, &plain.to_string_lossy(), None, TIMEOUT)
+            .unwrap_err()
+            .contains("executável"));
         let _ = fs::remove_dir_all(d);
         let _ = fs::remove_dir_all(other);
     }
@@ -439,7 +488,11 @@ mod tests {
         let p = write_script(&d, "bg.sh", "#!/bin/sh\nsleep 5 &\necho done\n", 0o755);
         let start = Instant::now();
         let out = run_in(&d, &p.to_string_lossy(), None, Duration::from_secs(2)).unwrap();
-        assert!(start.elapsed() < Duration::from_secs(2), "took {:?}", start.elapsed());
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "took {:?}",
+            start.elapsed()
+        );
         assert_eq!(out.stdout, "done\n");
         assert_eq!(out.code, Some(0));
         assert!(!out.timed_out);
@@ -448,7 +501,11 @@ mod tests {
         let start = Instant::now();
         let out = run_in(&d, &p.to_string_lossy(), None, Duration::from_millis(300)).unwrap();
         assert!(out.timed_out);
-        assert!(start.elapsed() < Duration::from_secs(2), "took {:?}", start.elapsed());
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "took {:?}",
+            start.elapsed()
+        );
         let _ = fs::remove_dir_all(d);
     }
 
@@ -474,7 +531,12 @@ mod tests {
         let d = tmp_dir("links");
         let real = write_script(&d, ".real.sh", "#!/bin/sh\necho real\n", 0o755);
         std::os::unix::fs::symlink(&real, d.join("link.sh")).unwrap();
-        write_script(&d, "plain.sh", "# @corely.title Sem shebang\necho sem shebang\n", 0o755);
+        write_script(
+            &d,
+            "plain.sh",
+            "# @corely.title Sem shebang\necho sem shebang\n",
+            0o755,
+        );
         let listed = list_in(&d);
         let titles: Vec<&str> = listed.iter().map(|s| s.title.as_str()).collect();
         assert_eq!(titles, vec!["Link", "Sem shebang"]);
@@ -487,14 +549,23 @@ mod tests {
 
     #[test]
     fn metadata_only_from_comments() {
-        let s = parse_metadata("x.sh", "/x", "#!/bin/sh\necho '@corely.title Falso'\n# @corely.title Certo\n");
+        let s = parse_metadata(
+            "x.sh",
+            "/x",
+            "#!/bin/sh\necho '@corely.title Falso'\n# @corely.title Certo\n",
+        );
         assert_eq!(s.title, "Certo");
     }
 
     #[test]
     fn caps_huge_output() {
         let d = tmp_dir("huge");
-        let p = write_script(&d, "big.sh", "#!/bin/sh\nhead -c 300000 /dev/zero | tr '\\0' 'a'\n", 0o755);
+        let p = write_script(
+            &d,
+            "big.sh",
+            "#!/bin/sh\nhead -c 300000 /dev/zero | tr '\\0' 'a'\n",
+            0o755,
+        );
         let out = run_in(&d, &p.to_string_lossy(), None, TIMEOUT).unwrap();
         assert!(out.stdout.len() < MAX_OUTPUT_BYTES + 100);
         assert!(out.stdout.ends_with("(saída truncada)"));

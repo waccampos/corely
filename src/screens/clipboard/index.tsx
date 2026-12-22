@@ -7,10 +7,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/common/utils";
 import { useCopy } from "@/hooks/useCopy";
 
-import type { ClipItem} from "./types.clipboard";
+import type { ClipItem } from "./types.clipboard";
 import { TYPE_STYLES } from "./types.clipboard";
 import { relativeTime } from "./lib.clipboard";
-
 
 export function ClipboardScreen() {
   const [items, setItems] = useState<ClipItem[]>([]);
@@ -25,26 +24,28 @@ export function ClipboardScreen() {
   const loadHistory = useCallback(async () => {
     const data = await invoke<ClipItem[]>("get_clipboard_history");
     setItems(data);
-    setSelectedId(prev => prev ?? data[0]?.id ?? null);
+    setSelectedId((prev) => prev ?? data[0]?.id ?? null);
   }, []);
 
   useEffect(() => {
     loadHistory();
     const unlisten = listen("clipboard-updated", loadHistory);
-    return () => { unlisten.then(fn => fn()); };
+    return () => {
+      unlisten.then((fn) => fn());
+    };
   }, [loadHistory]);
 
   useEffect(() => {
-    const id = setInterval(() => setTick(t => t + 1), 30_000);
+    const id = setInterval(() => setTick((t) => t + 1), 30_000);
     return () => clearInterval(id);
   }, []);
 
   const filtered = useMemo(
-    () => !query ? items : items.filter(i => i.content.toLowerCase().includes(query.toLowerCase())),
-    [query, items]
+    () => (!query ? items : items.filter((i) => i.content.toLowerCase().includes(query.toLowerCase()))),
+    [query, items],
   );
 
-  const sel = filtered.find(i => i.id === selectedId) ?? filtered[0] ?? null;
+  const sel = filtered.find((i) => i.id === selectedId) ?? filtered[0] ?? null;
 
   /** Last removed item, offered back with "Desfazer" for a few seconds. */
   const [undo, setUndo] = useState<{ item: ClipItem; index: number } | null>(null);
@@ -55,12 +56,12 @@ export function ClipboardScreen() {
   }, [undo]);
 
   async function remove(id: number) {
-    const idx = filtered.findIndex(i => i.id === id);
+    const idx = filtered.findIndex((i) => i.id === id);
     const next = filtered[idx + 1] ?? filtered[idx - 1] ?? null;
-    const item = items.find(i => i.id === id);
-    const index = items.findIndex(i => i.id === id);
+    const item = items.find((i) => i.id === id);
+    const index = items.findIndex((i) => i.id === id);
     await invoke("delete_clipboard_item", { id });
-    setItems(prev => prev.filter(i => i.id !== id));
+    setItems((prev) => prev.filter((i) => i.id !== id));
     if (next) setSelectedId(next.id);
     if (item) setUndo({ item, index });
   }
@@ -85,7 +86,9 @@ export function ClipboardScreen() {
 
   void tick;
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: "nearest" });
@@ -95,12 +98,12 @@ export function ClipboardScreen() {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        const idx = filtered.findIndex(i => i.id === sel?.id);
+        const idx = filtered.findIndex((i) => i.id === sel?.id);
         const next = filtered[idx + 1];
         if (next) setSelectedId(next.id);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        const idx = filtered.findIndex(i => i.id === sel?.id);
+        const idx = filtered.findIndex((i) => i.id === sel?.id);
         const prev = filtered[idx - 1];
         if (prev) setSelectedId(prev.id);
       } else if (e.key === "Enter" && sel) {
@@ -113,7 +116,7 @@ export function ClipboardScreen() {
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered, sel, query]);
 
   return (
@@ -124,7 +127,7 @@ export function ClipboardScreen() {
         <input
           ref={inputRef}
           value={query}
-          onChange={e => setQuery(e.target.value)}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar no histórico..."
           className="flex-1 bg-transparent text-sm text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-500 outline-none caret-[var(--accent-color)]"
         />
@@ -136,12 +139,19 @@ export function ClipboardScreen() {
             <X size={14} />
           </button>
         )}
-        <span className="text-[10px] text-zinc-600 font-mono">{filtered.length} {filtered.length === 1 ? "item" : "itens"}</span>
+        <span className="text-[10px] text-zinc-600 font-mono">
+          {filtered.length} {filtered.length === 1 ? "item" : "itens"}
+        </span>
       </div>
       {undo && (
-        <div role="status" className="flex items-center gap-3 px-4 py-1.5 text-xs bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
+        <div
+          role="status"
+          className="flex items-center gap-3 px-4 py-1.5 text-xs bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800"
+        >
           <span className="text-zinc-500 truncate flex-1">Item removido do histórico.</span>
-          <button onClick={restore} className="font-semibold text-[var(--accent-color)] hover:underline">Desfazer</button>
+          <button onClick={restore} className="font-semibold text-[var(--accent-color)] hover:underline">
+            Desfazer
+          </button>
         </div>
       )}
 
@@ -151,39 +161,42 @@ export function ClipboardScreen() {
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full gap-2 text-zinc-600">
               <ClipboardIcon size={22} />
-              <span className="text-sm">
-                {query ? "Nenhum resultado" : "Nenhum item no histórico"}
-              </span>
+              <span className="text-sm">{query ? "Nenhum resultado" : "Nenhum item no histórico"}</span>
             </div>
           ) : (
-            filtered.map(item => (
+            filtered.map((item) => (
               <div
                 key={item.id}
                 ref={item.id === sel?.id ? selectedRef : null}
-                onClick={() => { setSelectedId(item.id); inputRef.current?.focus(); }}
+                onClick={() => {
+                  setSelectedId(item.id);
+                  inputRef.current?.focus();
+                }}
                 className={cn(
                   "px-3 py-2.5 cursor-pointer border-b border-zinc-200/60 dark:border-zinc-800/60 border-l-2 transition-all duration-75",
                   sel?.id === item.id
                     ? "bg-[var(--accent-dim)] border-l-[var(--accent-color)]"
-                    : "border-l-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800/40"
+                    : "border-l-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800/40",
                 )}
               >
                 <div className="flex items-center gap-2 mb-1.5">
-                  <span className={cn(
-                    "text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded font-mono",
-                    TYPE_STYLES[item.type]
-                  )}>
+                  <span
+                    className={cn(
+                      "text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded font-mono",
+                      TYPE_STYLES[item.type],
+                    )}
+                  >
                     {item.type}
                   </span>
-                  <span className="text-[10px] text-zinc-600 ml-auto">
-                    {relativeTime(item.timestamp)}
-                  </span>
+                  <span className="text-[10px] text-zinc-600 ml-auto">{relativeTime(item.timestamp)}</span>
                 </div>
-                <div className={cn(
-                  "text-xs truncate",
-                  item.type === "code" ? "font-mono" : "",
-                  sel?.id === item.id ? "text-zinc-800 dark:text-zinc-200" : "text-zinc-500"
-                )}>
+                <div
+                  className={cn(
+                    "text-xs truncate",
+                    item.type === "code" ? "font-mono" : "",
+                    sel?.id === item.id ? "text-zinc-800 dark:text-zinc-200" : "text-zinc-500",
+                  )}
+                >
                   {item.content}
                 </div>
               </div>
@@ -196,15 +209,15 @@ export function ClipboardScreen() {
           {sel ? (
             <>
               <div className="flex items-center gap-2">
-                <span className={cn(
-                  "text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded font-mono",
-                  TYPE_STYLES[sel.type]
-                )}>
+                <span
+                  className={cn(
+                    "text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded font-mono",
+                    TYPE_STYLES[sel.type],
+                  )}
+                >
                   {sel.type}
                 </span>
-                <span className="text-xs text-zinc-600">
-                  · copiado {relativeTime(sel.timestamp)}
-                </span>
+                <span className="text-xs text-zinc-600">· copiado {relativeTime(sel.timestamp)}</span>
                 <div className="flex-1" />
                 <Button
                   variant="ghost"

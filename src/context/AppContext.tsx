@@ -67,38 +67,31 @@ function persist<T>(key: string, setter: (v: T) => void) {
   };
 }
 
-
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(
-    () => (localStorage.getItem("corely-theme") as Theme) || "dark"
+    () => (localStorage.getItem("corely-theme") as Theme) || "dark",
   );
-  const [accentChoice, setAccentState] = useState(
-    () => localStorage.getItem("corely-accent") || "#00e676"
-  );
+  const [accentChoice, setAccentState] = useState(() => localStorage.getItem("corely-accent") || "#00e676");
   const accent = resolveAccent(accentChoice, theme);
   const [animations, setAnimationsState] = useState(
-    () => localStorage.getItem("corely-animations") !== "false"
+    () => localStorage.getItem("corely-animations") !== "false",
   );
-  const [compact, setCompactState] = useState(
-    () => localStorage.getItem("corely-compact") === "true"
-  );
-  const [showIcons, setShowIconsState] = useState(
-    () => localStorage.getItem("corely-icons") !== "false"
-  );
+  const [compact, setCompactState] = useState(() => localStorage.getItem("corely-compact") === "true");
+  const [showIcons, setShowIconsState] = useState(() => localStorage.getItem("corely-icons") !== "false");
   const [transparency, setTransparencyState] = useState(
-    () => localStorage.getItem("corely-transparency") !== "false"
+    () => localStorage.getItem("corely-transparency") !== "false",
   );
-  const [transparencyAmount, setTransparencyAmountState] = useState(
-    () => Number(localStorage.getItem("corely-transparency-amount") || 75)
+  const [transparencyAmount, setTransparencyAmountState] = useState(() =>
+    Number(localStorage.getItem("corely-transparency-amount") || 75),
   );
   const [closeOnBlur, setCloseOnBlurState] = useState(
-    () => localStorage.getItem("corely-close-on-blur") !== "false"
+    () => localStorage.getItem("corely-close-on-blur") !== "false",
   );
   const [fileSearch, setFileSearchState] = useState(
-    () => localStorage.getItem("corely-file-search") !== "false"
+    () => localStorage.getItem("corely-file-search") !== "false",
   );
-  const [maxResults, setMaxResultsState] = useState(
-    () => Number(localStorage.getItem("corely-max-results") || 8)
+  const [maxResults, setMaxResultsState] = useState(() =>
+    Number(localStorage.getItem("corely-max-results") || 8),
   );
   const [screen, setScreenState] = useState<Screen>("launcher");
   const [exts, setExtsState] = useState<Extension[]>(() => {

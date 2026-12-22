@@ -95,10 +95,7 @@ pub fn evaluate(query: &str, env: &Env) -> Option<CalcResult> {
 }
 
 #[tauri::command]
-pub async fn calculate(
-    query: String,
-    state: State<'_, CurrencyState>,
-) -> Result<Option<CalcResult>, String> {
+pub async fn calculate(query: String, state: State<'_, CurrencyState>) -> Result<Option<CalcResult>, String> {
     let snapshot = state.snapshot();
     if currency::rewrite(&query, snapshot.as_deref().map(|s| &s.rates)).is_some() {
         // Always try for current rates; falls back to the cached ones.
@@ -169,25 +166,40 @@ mod tests {
         assert_eq!(v("time londres"), Some((Kind::Time, "13:30".into())));
         assert_eq!(v("time in londres"), Some((Kind::Time, "13:30".into())));
         assert_eq!(v("50 dolar to real"), Some((Kind::Currency, "R$ 250,00".into())));
-        assert_eq!(v("50 dolar para real"), Some((Kind::Currency, "R$ 250,00".into())));
+        assert_eq!(
+            v("50 dolar para real"),
+            Some((Kind::Currency, "R$ 250,00".into()))
+        );
         // Portuguese units must not be captured by the date/time handlers.
         assert_eq!(v("2 horas em minutos"), Some((Kind::Math, "120 minutos".into())));
         assert_eq!(v("1 dia em horas"), Some((Kind::Math, "24 horas".into())));
         // "libras" + a weight unit is mass; "libras" alone is currency.
-        assert_eq!(v("10 libras em quilos"), Some((Kind::Math, "4,5359237 quilogramas".into())));
+        assert_eq!(
+            v("10 libras em quilos"),
+            Some((Kind::Math, "4,5359237 quilogramas".into()))
+        );
         assert_eq!(v("10 libras").map(|(k, _)| k), Some(Kind::Currency));
     }
 
     #[test]
     fn ordinary_searches_stay_quiet() {
-        for q in ["firefox", "terminal", "hora", "configurações", "euro truck simulator"] {
+        for q in [
+            "firefox",
+            "terminal",
+            "hora",
+            "configurações",
+            "euro truck simulator",
+        ] {
             assert_eq!(kind(q), None, "{q}");
         }
     }
 
     #[test]
     fn currency_without_rates_is_silent() {
-        let env = Env { now: test_support::now(), rates: None };
+        let env = Env {
+            now: test_support::now(),
+            rates: None,
+        };
         assert_eq!(evaluate("50 usd", &env), None);
     }
 }

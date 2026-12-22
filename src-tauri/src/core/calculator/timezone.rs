@@ -94,7 +94,9 @@ fn title_case(s: &str) -> String {
     s.split(' ')
         .map(|w| {
             let mut c = w.chars();
-            c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+            c.next()
+                .map(|f| f.to_uppercase().chain(c).collect())
+                .unwrap_or_default()
         })
         .collect::<Vec<String>>()
         .join(" ")
@@ -143,7 +145,11 @@ fn parse_clock(s: &str) -> Option<NaiveTime> {
         Some((h, m)) => (h, m),
         None => (body, "0"),
     };
-    if h.is_empty() || h.len() > 2 || !h.bytes().all(|b| b.is_ascii_digit()) || !m.bytes().all(|b| b.is_ascii_digit()) {
+    if h.is_empty()
+        || h.len() > 2
+        || !h.bytes().all(|b| b.is_ascii_digit())
+        || !m.bytes().all(|b| b.is_ascii_digit())
+    {
         return None;
     }
     let (mut h, m): (u32, u32) = (h.parse().ok()?, if m.is_empty() { 0 } else { m.parse().ok()? });
@@ -159,7 +165,11 @@ fn parse_clock(s: &str) -> Option<NaiveTime> {
 fn offset_label(seconds: i32) -> String {
     let sign = if seconds < 0 { '-' } else { '+' };
     let (h, m) = (seconds.abs() / 3600, (seconds.abs() % 3600) / 60);
-    if m == 0 { format!("UTC{sign}{h}") } else { format!("UTC{sign}{h}:{m:02}") }
+    if m == 0 {
+        format!("UTC{sign}{h}")
+    } else {
+        format!("UTC{sign}{h}:{m:02}")
+    }
 }
 
 fn difference_label(seconds: i32) -> String {
@@ -177,7 +187,9 @@ fn difference_label(seconds: i32) -> String {
 }
 
 const WEEKDAYS: [&str; 7] = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
-const MONTHS: [&str; 12] = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const MONTHS: [&str; 12] = [
+    "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez",
+];
 
 fn short_day<T: TimeZone>(dt: &DateTime<T>) -> String {
     format!(
@@ -204,12 +216,25 @@ pub fn evaluate(query: &str, now: DateTime<FixedOffset>) -> Option<CalcResult> {
     let place = strip_any_prefix(
         q,
         &[
-            "que horas sao em ", "que horas sao no ", "que horas sao na ", "horas em ", "hora em ",
-            "hora no ", "hora na ", "horario em ", "horario de ", "agora em ", "time in ", "time at ",
+            "que horas sao em ",
+            "que horas sao no ",
+            "que horas sao na ",
+            "horas em ",
+            "hora em ",
+            "hora no ",
+            "hora na ",
+            "horario em ",
+            "horario de ",
+            "agora em ",
+            "time in ",
+            "time at ",
             "now in ",
             // Short forms ("time londres", "hora tóquio"): only count when the
             // rest resolves to a place, so "time tracker" stays a search.
-            "time ", "hora ", "horas ", "horario ",
+            "time ",
+            "hora ",
+            "horas ",
+            "horario ",
         ],
     )
     .or_else(|| q.strip_suffix(" time"));
@@ -247,7 +272,10 @@ pub fn evaluate(query: &str, now: DateTime<FixedOffset>) -> Option<CalcResult> {
     } else {
         let (src_tz, _) = resolve_place(source)?;
         let src_today = now.with_timezone(&src_tz).date_naive();
-        src_tz.from_local_datetime(&src_today.and_time(time)).earliest()?.fixed_offset()
+        src_tz
+            .from_local_datetime(&src_today.and_time(time))
+            .earliest()?
+            .fixed_offset()
     };
     let there = source_dt.with_timezone(&target_tz);
     let detail = format!(
@@ -278,8 +306,14 @@ mod tests {
         assert_eq!(eval("que horas são em Londres?").unwrap().0, "13:30");
         assert_eq!(eval("tokyo time").unwrap().0, "22:30");
         assert_eq!(eval("hora em manaus").unwrap().0, "09:30");
-        assert!(eval("hora em india").unwrap().1.contains("(UTC+5:30) · 8 h 30 min à frente"));
-        assert!(eval("hora em sao paulo").unwrap().1.ends_with("mesmo horário que aqui"));
+        assert!(eval("hora em india")
+            .unwrap()
+            .1
+            .contains("(UTC+5:30) · 8 h 30 min à frente"));
+        assert!(eval("hora em sao paulo")
+            .unwrap()
+            .1
+            .ends_with("mesmo horário que aqui"));
     }
 
     #[test]
@@ -303,7 +337,18 @@ mod tests {
         assert_eq!(eval("time londres").unwrap().0, "13:30");
         assert_eq!(eval("hora tóquio").unwrap().0, "22:30");
         assert_eq!(eval("horário nova york").unwrap().0, "08:30");
-        for q in ["time tracker", "hora extra", "horas trabalhadas", "hora", "hora em", "hora em lugar nenhum", "15 + 3", "50 usd em brl", "5 km em m", "time"] {
+        for q in [
+            "time tracker",
+            "hora extra",
+            "horas trabalhadas",
+            "hora",
+            "hora em",
+            "hora em lugar nenhum",
+            "15 + 3",
+            "50 usd em brl",
+            "5 km em m",
+            "time",
+        ] {
             assert_eq!(eval(q), None, "{q}");
         }
     }

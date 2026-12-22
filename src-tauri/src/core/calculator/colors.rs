@@ -59,7 +59,11 @@ fn rgb_to_hsl(r: u8, g: u8, b: u8) -> (i64, i64, i64) {
         };
         (h, s)
     };
-    (h.round() as i64 % 360, (s * 100.0).round() as i64, (l * 100.0).round() as i64)
+    (
+        h.round() as i64 % 360,
+        (s * 100.0).round() as i64,
+        (l * 100.0).round() as i64,
+    )
 }
 
 fn hsl_to_rgb(h: f64, s: f64, l: f64) -> (u8, u8, u8) {
@@ -94,7 +98,11 @@ fn parse_hex(s: &str) -> Option<Rgba> {
         r: byte(0)?,
         g: byte(2)?,
         b: byte(4)?,
-        a: if expanded.len() == 8 { Some(byte(6)? as f64 / 255.0) } else { None },
+        a: if expanded.len() == 8 {
+            Some(byte(6)? as f64 / 255.0)
+        } else {
+            None
+        },
     })
 }
 
@@ -129,7 +137,12 @@ fn parse_rgb(s: &str) -> Option<Rgba> {
         return None;
     }
     let ch = |v: f64| (0.0..=255.0).contains(&v).then_some(v.round() as u8);
-    Some(Rgba { r: ch(args[0])?, g: ch(args[1])?, b: ch(args[2])?, a: alpha(&args)? })
+    Some(Rgba {
+        r: ch(args[0])?,
+        g: ch(args[1])?,
+        b: ch(args[2])?,
+        a: alpha(&args)?,
+    })
 }
 
 fn parse_hsl(s: &str) -> Option<Rgba> {
@@ -139,7 +152,12 @@ fn parse_hsl(s: &str) -> Option<Rgba> {
     }
     let pct = |v: f64| (0.0..=100.0).contains(&v).then_some(v / 100.0);
     let (r, g, b) = hsl_to_rgb(args[0], pct(args[1])?, pct(args[2])?);
-    Some(Rgba { r, g, b, a: alpha(&args)? })
+    Some(Rgba {
+        r,
+        g,
+        b,
+        a: alpha(&args)?,
+    })
 }
 
 pub fn evaluate(query: &str) -> Option<CalcResult> {
@@ -170,7 +188,11 @@ mod tests {
     fn hex_to_rgb_and_hsl() {
         assert_eq!(
             eval("#ff8800"),
-            Some(("rgb(255, 136, 0)".into(), "hsl(32, 100%, 50%)".into(), "#ff8800".into()))
+            Some((
+                "rgb(255, 136, 0)".into(),
+                "hsl(32, 100%, 50%)".into(),
+                "#ff8800".into()
+            ))
         );
         assert_eq!(eval("#FFF").unwrap().0, "rgb(255, 255, 255)");
         assert_eq!(eval("#00000080").unwrap().0, "rgba(0, 0, 0, 0.5)");
@@ -191,7 +213,16 @@ mod tests {
 
     #[test]
     fn rejects_non_colors() {
-        for q in ["#", "#ggg", "#12345", "rgb(300, 0, 0)", "hsl(0, 150%, 50%)", "rgb", "firefox", "#tag"] {
+        for q in [
+            "#",
+            "#ggg",
+            "#12345",
+            "rgb(300, 0, 0)",
+            "hsl(0, 150%, 50%)",
+            "rgb",
+            "firefox",
+            "#tag",
+        ] {
             assert_eq!(eval(q), None, "{q}");
         }
     }

@@ -12,7 +12,9 @@ export function AboutSection() {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    getVersion().then(setVersion).catch(() => {});
+    getVersion()
+      .then(setVersion)
+      .catch(() => {});
   }, []);
 
   const handleUpdate = async () => {
@@ -59,15 +61,9 @@ export function AboutSection() {
           {updating ? "Baixando..." : "Atualizar agora"}
         </button>
       )}
-      {done && (
-        <p className="text-xs text-zinc-500">Reinicie o app para aplicar a atualização.</p>
-      )}
-      {error && (
-        <p className="text-xs text-red-500">Erro ao baixar atualização. Tente novamente.</p>
-      )}
+      {done && <p className="text-xs text-zinc-500">Reinicie o app para aplicar a atualização.</p>}
+      {error && <p className="text-xs text-red-500">Erro ao baixar atualização. Tente novamente.</p>}
       <div className="text-[10px] text-zinc-600 dark:text-zinc-500">Feito com ♥ pela comunidade Linux</div>
     </div>
   );
 }
-
-

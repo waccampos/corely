@@ -6,7 +6,11 @@ use tauri::{AppHandle, Manager};
 /// `[b, g, r, x]` (little-endian ZPixmap, depth 24/32) → "#rrggbb".
 pub fn pixel_to_hex(data: &[u8], msb_first: bool) -> Option<String> {
     let px = data.get(..4)?;
-    let (r, g, b) = if msb_first { (px[1], px[2], px[3]) } else { (px[2], px[1], px[0]) };
+    let (r, g, b) = if msb_first {
+        (px[1], px[2], px[3])
+    } else {
+        (px[2], px[1], px[0])
+    };
     Some(format!("#{r:02x}{g:02x}{b:02x}"))
 }
 
@@ -34,7 +38,16 @@ fn pick_x11() -> Result<Option<String>, String> {
     let mut grabbed = false;
     for _ in 0..20 {
         let reply = conn
-            .grab_pointer(false, root, EventMask::BUTTON_PRESS, GrabMode::ASYNC, GrabMode::ASYNC, x11rb::NONE, cursor, x11rb::CURRENT_TIME)
+            .grab_pointer(
+                false,
+                root,
+                EventMask::BUTTON_PRESS,
+                GrabMode::ASYNC,
+                GrabMode::ASYNC,
+                x11rb::NONE,
+                cursor,
+                x11rb::CURRENT_TIME,
+            )
             .map_err(|e| err(&e))?
             .reply()
             .map_err(|e| err(&e))?;
@@ -76,7 +89,9 @@ fn pick_x11() -> Result<Option<String>, String> {
         .reply()
         .map_err(|e| err(&e))?;
     let msb = conn.setup().image_byte_order == ImageOrder::MSB_FIRST;
-    pixel_to_hex(&img.data, msb).map(Some).ok_or_else(|| "Formato de imagem não suportado.".into())
+    pixel_to_hex(&img.data, msb)
+        .map(Some)
+        .ok_or_else(|| "Formato de imagem não suportado.".into())
 }
 
 /// Picks a color from the screen. `None` when the user cancelled.
@@ -93,7 +108,9 @@ pub async fn pick_screen_color(app: AppHandle) -> Result<Option<String>, String>
                 let _ = w.hide();
             }
         });
-        let result = tauri::async_runtime::spawn_blocking(pick_x11).await.map_err(|e| e.to_string())?;
+        let result = tauri::async_runtime::spawn_blocking(pick_x11)
+            .await
+            .map_err(|e| e.to_string())?;
         let show = app.clone();
         let _ = app.run_on_main_thread(move || {
             if let Some(w) = show.get_webview_window("main") {
@@ -118,8 +135,14 @@ mod tests {
 
     #[test]
     fn converts_pixels() {
-        assert_eq!(pixel_to_hex(&[0x76, 0xe6, 0x00, 0xff], false).as_deref(), Some("#00e676"));
-        assert_eq!(pixel_to_hex(&[0x00, 0x00, 0xe6, 0x76], true).as_deref(), Some("#00e676"));
+        assert_eq!(
+            pixel_to_hex(&[0x76, 0xe6, 0x00, 0xff], false).as_deref(),
+            Some("#00e676")
+        );
+        assert_eq!(
+            pixel_to_hex(&[0x00, 0x00, 0xe6, 0x76], true).as_deref(),
+            Some("#00e676")
+        );
         assert_eq!(pixel_to_hex(&[1, 2], false), None);
     }
 }

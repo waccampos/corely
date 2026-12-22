@@ -2,10 +2,9 @@ import { useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ActionEntry } from "@/hooks/useApps";
 import { useStoredList } from "@/hooks/useStoredList";
-import type { ActionGroup} from "@/extensions/actions";
+import type { ActionGroup } from "@/extensions/actions";
 import { copyAndHide } from "@/extensions/actions";
-import type {
-  Snippet} from "./lib.snippets";
+import type { Snippet } from "./lib.snippets";
 import {
   DEFAULT_SNIPPETS,
   SNIPPETS_KEY,

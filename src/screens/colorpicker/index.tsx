@@ -14,8 +14,12 @@ const CURRENT_KEY = "corely-color-current";
 function loadRecent(): string[] {
   try {
     const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
-    return Array.isArray(raw) ? raw.filter((c): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)) : [];
-  } catch { return []; }
+    return Array.isArray(raw)
+      ? raw.filter((c): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c))
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 function loadCurrent(): string {
@@ -41,17 +45,18 @@ export function ColorPickerScreen() {
   const rgb = hexToRgb(color);
   const hsl = rgb ? rgbToHsl(rgb.r, rgb.g, rgb.b) : null;
 
-  const formats = rgb && hsl
-    ? [
-        { label: "HEX", value: color.toUpperCase() },
-        { label: "RGB", value: `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})` },
-        { label: "HSL", value: `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)` },
-      ]
-    : [];
+  const formats =
+    rgb && hsl
+      ? [
+          { label: "HEX", value: color.toUpperCase() },
+          { label: "RGB", value: `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})` },
+          { label: "HSL", value: `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)` },
+        ]
+      : [];
 
   const commitColor = useCallback((c: string) => {
-    setRecent(prev => {
-      const next = [c, ...prev.filter(x => x !== c)].slice(0, 12);
+    setRecent((prev) => {
+      const next = [c, ...prev.filter((x) => x !== c)].slice(0, 12);
       localStorage.setItem(RECENT_KEY, JSON.stringify(next));
       return next;
     });
@@ -91,8 +96,11 @@ export function ColorPickerScreen() {
             // The chooser dialog takes focus: don't let "Fechar ao perder
             // foco" hide Corely while it's open.
             onClick={suspendAutoHide}
-            onChange={e => { setColor(e.target.value); setHexInput(e.target.value.toUpperCase()); }}
-            onBlur={e => commitColor(e.target.value)}
+            onChange={(e) => {
+              setColor(e.target.value);
+              setHexInput(e.target.value.toUpperCase());
+            }}
+            onBlur={(e) => commitColor(e.target.value)}
             className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
           />
           <div className="absolute bottom-2 right-2 text-[10px] font-bold font-mono text-white/60 bg-black/30 px-1.5 py-0.5 rounded">
@@ -107,13 +115,17 @@ export function ColorPickerScreen() {
         >
           {picking ? "Clique em qualquer ponto da tela…" : "🎯 Capturar da tela"}
         </button>
-        {pickError && <div role="alert" className="text-[11px] text-red-500 -mt-3">{pickError}</div>}
+        {pickError && (
+          <div role="alert" className="text-[11px] text-red-500 -mt-3">
+            {pickError}
+          </div>
+        )}
 
         <input
           type="text"
           aria-label="Código hexadecimal"
           value={hexInput}
-          onChange={e => {
+          onChange={(e) => {
             const v = e.target.value;
             setHexInput(v);
             if (/^#[0-9a-fA-F]{6}$/.test(v)) setColor(v.toLowerCase());
@@ -127,7 +139,9 @@ export function ColorPickerScreen() {
 
         {recent.length > 0 && (
           <div>
-            <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono mb-2">Recentes</div>
+            <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono mb-2">
+              Recentes
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {recent.map((c) => (
                 <button
@@ -145,22 +159,28 @@ export function ColorPickerScreen() {
 
       {/* Right panel */}
       <div className="flex-1 p-5 flex flex-col gap-3 min-w-0">
-        <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono">Formatos</div>
+        <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-500 font-mono">
+          Formatos
+        </div>
 
         {formats.map(({ label, value }) => (
           <div
             key={label}
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60"
           >
-            <span className="text-[10px] font-bold tracking-widest text-zinc-500 font-mono w-7 shrink-0">{label}</span>
-            <span className="flex-1 text-sm font-mono text-zinc-800 dark:text-zinc-100 tracking-wide truncate">{value}</span>
+            <span className="text-[10px] font-bold tracking-widest text-zinc-500 font-mono w-7 shrink-0">
+              {label}
+            </span>
+            <span className="flex-1 text-sm font-mono text-zinc-800 dark:text-zinc-100 tracking-wide truncate">
+              {value}
+            </span>
             <button
               onClick={() => copyText(value)}
               className={cn(
                 "flex items-center justify-center w-7 h-7 rounded-md transition-colors shrink-0",
                 copiedText === value
                   ? "text-[var(--accent-color)] bg-[var(--accent-dim)]"
-                  : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60"
+                  : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60",
               )}
             >
               {copiedText === value ? <Check size={13} /> : <Copy size={13} />}
@@ -170,13 +190,23 @@ export function ColorPickerScreen() {
 
         {rgb && (
           <div className="mt-1 grid grid-cols-3 gap-2">
-            {([ ["R", rgb.r, "#ef4444"], ["G", rgb.g, "#22c55e"], ["B", rgb.b, "#3b82f6"] ] as [string, number, string][]).map(([ch, val, col]) => (
+            {(
+              [
+                ["R", rgb.r, "#ef4444"],
+                ["G", rgb.g, "#22c55e"],
+                ["B", rgb.b, "#3b82f6"],
+              ] as [string, number, string][]
+            ).map(([ch, val, col]) => (
               <div
                 key={ch}
                 className="flex flex-col items-center py-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60"
               >
-                <span className="text-[10px] font-bold font-mono" style={{ color: col }}>{ch}</span>
-                <span className="text-lg font-bold font-mono text-zinc-800 dark:text-zinc-100 mt-1">{val}</span>
+                <span className="text-[10px] font-bold font-mono" style={{ color: col }}>
+                  {ch}
+                </span>
+                <span className="text-lg font-bold font-mono text-zinc-800 dark:text-zinc-100 mt-1">
+                  {val}
+                </span>
               </div>
             ))}
           </div>

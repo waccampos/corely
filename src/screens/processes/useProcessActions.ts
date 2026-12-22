@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ActionEntry } from "@/hooks/useApps";
-import type { ActionGroup} from "@/extensions/actions";
+import type { ActionGroup } from "@/extensions/actions";
 import { splitKeyword } from "@/extensions/actions";
 
 export interface ProcessInfo {
@@ -149,14 +149,26 @@ export function useProcessActions(query: string, enabled = true): ActionGroup[] 
 
     const current = rows?.key === key ? rows : null;
     if (!parsed.term) {
-      items.push(info("process:hint", "💡", "Digite o nome, o PID ou a porta", "Ex.: kill node · kill 3000 · porta 5173"));
+      items.push(
+        info(
+          "process:hint",
+          "💡",
+          "Digite o nome, o PID ou a porta",
+          "Ex.: kill node · kill 3000 · porta 5173",
+        ),
+      );
     } else if (!current) {
       items.push(info("process:loading", "⏳", "Buscando processos…"));
     } else if (current.list.length === 0) {
       items.push(
         current.portOwnedByOtherUser
-          ? info("process:other-user", "🔒", `A porta ${parsed.term} está em uso por um processo de outro usuário`, "Sem permissão para ver ou encerrar esse processo")
-          : info("process:none", "🔍", `Nenhum processo encontrado para "${parsed.term}"`)
+          ? info(
+              "process:other-user",
+              "🔒",
+              `A porta ${parsed.term} está em uso por um processo de outro usuário`,
+              "Sem permissão para ver ou encerrar esse processo",
+            )
+          : info("process:none", "🔍", `Nenhum processo encontrado para "${parsed.term}"`),
       );
     }
 

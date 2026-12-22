@@ -12,7 +12,8 @@ const CHARSETS = {
 function randomIndex(n: number): number {
   const limit = Math.floor(0x1_0000_0000 / n) * n;
   const buf = new Uint32Array(1);
-  do crypto.getRandomValues(buf); while (buf[0] >= limit);
+  do crypto.getRandomValues(buf);
+  while (buf[0] >= limit);
   return buf[0] % n;
 }
 
@@ -56,10 +57,7 @@ export function getStrength(pw: string): PasswordStrength {
     };
   }
 
-  const score = RULES.reduce(
-    (total, rule) => total + Number(rule(pw)),
-    0
-  );
+  const score = RULES.reduce((total, rule) => total + Number(rule(pw)), 0);
 
   if (score <= 2) {
     return {

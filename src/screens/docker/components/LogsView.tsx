@@ -43,10 +43,10 @@ export function LogsView({ container, onBack }: LogsViewProps) {
 
   useEffect(() => area.current?.focus(), []);
 
-  const nav = useFocusNavigation({ primary: true, scroll: area, onEscape: onBack });
+  const { panelProps } = useFocusNavigation({ primary: true, scroll: area, onEscape: onBack });
 
   return (
-    <div {...nav} data-nav-row className="flex flex-1 flex-col overflow-hidden">
+    <div {...panelProps} data-nav-row className="flex flex-1 flex-col overflow-hidden">
       <div className="flex items-center gap-2 p-3 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
         <GhostButton onClick={onBack}>← Voltar</GhostButton>
         <span className="flex-1 text-sm font-medium text-zinc-800 dark:text-zinc-100 truncate">

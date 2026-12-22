@@ -101,7 +101,7 @@ export function SnippetsScreen() {
   const previewed = nav.selected && nav.selected.id !== editingRow ? nav.selected.snippet : null;
   const shown = previewed ? toDraft(previewed) : draft;
   const nameRef = useRef<HTMLInputElement>(null);
-  const panel = useFocusNavigation({ onLeft: nav.focusHome, onEscape: nav.focusHome });
+  const { panelProps } = useFocusNavigation({ onLeft: nav.focusHome, onEscape: nav.focusHome });
 
   const copyShown = async () => {
     if (shown.content) copyText(await renderSnippet(shown));
@@ -260,7 +260,7 @@ export function SnippetsScreen() {
           copied={copied}
           error={previewed ? null : error}
           removedName={undo && (undo.snippet.name || undo.snippet.keyword)}
-          panelProps={panel}
+          panelProps={panelProps}
           nameRef={nameRef}
           onEnterEditing={enterEditing}
           onEdit={edit}

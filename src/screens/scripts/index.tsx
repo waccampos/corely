@@ -48,7 +48,7 @@ export function ScriptsScreen() {
   const argumentRef = useRef<HTMLInputElement>(null);
   const runRef = useRef<HTMLButtonElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
-  const panel = useFocusNavigation({ onLeft: nav.focusHome, onEscape: nav.focusHome });
+  const { panelProps } = useFocusNavigation({ onLeft: nav.focusHome, onEscape: nav.focusHome });
 
   // An argument belongs to the script it was typed for.
   useEffect(() => setArgument(""), [selectedId]);
@@ -148,7 +148,7 @@ export function ScriptsScreen() {
           </div>
         </div>
 
-        <div {...panel} className="flex-1 flex flex-col overflow-hidden">
+        <div {...panelProps} className="flex-1 flex flex-col overflow-hidden">
           {error && (
             <div role="alert" className="m-3 mb-0 rounded-lg bg-red-500/10 text-red-500 text-xs px-3 py-2">
               {error}

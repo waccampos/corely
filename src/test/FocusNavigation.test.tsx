@@ -4,10 +4,10 @@ import { useState } from "react";
 import { useFocusNavigation } from "@/hooks/useFocusNavigation";
 
 function Form({ onLeave, onEscape }: { onLeave?: () => void; onEscape?: () => void }) {
-  const nav = useFocusNavigation({ primary: true, onLeft: onLeave, onEscape });
+  const { panelProps } = useFocusNavigation({ primary: true, onLeft: onLeave, onEscape });
   const [rows, setRows] = useState(["um", "dois", "três"]);
   return (
-    <div {...nav}>
+    <div {...panelProps}>
       <textarea aria-label="texto" defaultValue={"a\nb"} />
       <div data-nav-row>
         <button>A</button>

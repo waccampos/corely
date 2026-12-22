@@ -85,7 +85,7 @@ function scrollWith(el: HTMLElement, key: string): boolean {
 /**
  * Arrow navigation of a form or panel, where the focus itself moves: ↑ and ↓
  * between rows, ← and → inside one. Text keeps its arrows until its first or
- * last line, and sliders keep ← and →. Spread the result on the container.
+ * last line, and sliders keep ← and →. `panelProps` go on the container.
  */
 export function useFocusNavigation(options: Options = {}) {
   const root = useRef<HTMLElement | null>(null);
@@ -169,6 +169,10 @@ export function useFocusNavigation(options: Options = {}) {
     else items[Math.min(last.current?.index ?? 0, items.length - 1)]?.focus();
   }, []);
 
+  const focusFirst = useCallback(() => {
+    if (root.current) rowsOf(root.current)[0]?.[0]?.focus();
+  }, []);
+
   const latest = useRef(handleKey);
   latest.current = handleKey;
   const { primary = false } = options;
@@ -198,7 +202,7 @@ export function useFocusNavigation(options: Options = {}) {
     root.current = el;
   }, []);
 
-  return {
+  const panelProps = {
     ref: setRoot,
     "data-nav-panel": true,
     onKeyDown: (e: React.KeyboardEvent) => handleKey(e.nativeEvent, e.target as Element),
@@ -212,4 +216,6 @@ export function useFocusNavigation(options: Options = {}) {
       if (e.relatedTarget && !root.current?.contains(e.relatedTarget)) last.current = null;
     },
   };
+
+  return { panelProps, focusFirst };
 }

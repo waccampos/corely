@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 export function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: () => void }) {
   return (
     <button
+      aria-pressed={value}
       onClick={onChange}
       className={cn(
         "flex-1 py-2 rounded-lg border text-xs font-medium transition-all",

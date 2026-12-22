@@ -58,7 +58,11 @@ export function ClipboardScreen() {
 
   const copyRef = useRef<HTMLButtonElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
-  const panel = useFocusNavigation({ scroll: textRef, onLeft: nav.focusHome, onEscape: nav.focusHome });
+  const { panelProps } = useFocusNavigation({
+    scroll: textRef,
+    onLeft: nav.focusHome,
+    onEscape: nav.focusHome,
+  });
 
   /** Last removed item, offered back with "Desfazer" for a few seconds. */
   const [undo, setUndo] = useExpiringState<{ item: ClipItem; index: number }>(6000);
@@ -153,7 +157,7 @@ export function ClipboardScreen() {
         </div>
 
         {/* Preview */}
-        <div {...panel} data-nav-row className="flex-1 p-4 flex flex-col gap-3 min-w-0">
+        <div {...panelProps} data-nav-row className="flex-1 p-4 flex flex-col gap-3 min-w-0">
           {sel ? (
             <>
               <div className="flex items-center gap-2">

@@ -16,7 +16,7 @@ interface SnippetEditorProps {
   error: string | null;
   /** Name of the snippet that can still be brought back. */
   removedName: string | null;
-  panelProps: ReturnType<typeof useFocusNavigation>;
+  panelProps: ReturnType<typeof useFocusNavigation>["panelProps"];
   nameRef: Ref<HTMLInputElement>;
   onEnterEditing: () => void;
   onEdit: (changes: Partial<Draft>) => void;

@@ -18,6 +18,7 @@ export function SliderRow({ label, desc, min, max, value, onChange, suffix = "" 
       <div className="flex items-center gap-3 w-44">
         <input
           type="range"
+          aria-label={label}
           min={min}
           max={max}
           value={value}

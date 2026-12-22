@@ -9,6 +9,9 @@ import { cn } from "@/common/utils";
 
 import { SettingsRow } from "./components/settings-row";
 import { ShortcutRow } from "./components/shortcutRow";
+import { IN_APP_KEYS } from "./lib.settings";
+import { Kbd } from "@/components/ui/kbd";
+import { suspendAutoHide } from "@/lib/autoHide";
 import { AboutSection } from "./components/about-section";
 
 type Section = "Geral" | "Aparência" | "Atalhos" | "Extensões" | "Sobre";
@@ -24,7 +27,8 @@ const NAV_ITEMS: { id: Section; icon: ReactNode }[] = [
 export function SettingsScreen() {
   const {
     theme, setTheme,
-    accent, setAccent,
+    accentChoice, setAccent,
+    animations, setAnimations,
     compact, setCompact,
     showIcons, setShowIcons,
     transparency, setTransparency,
@@ -62,11 +66,9 @@ export function SettingsScreen() {
       <div className="flex-1 overflow-y-auto px-5 py-4">
         {section === "Geral" && (
           <>
-            <SettingsRow label="Executar em segundo plano"  desc="Mantém ativo na bandeja do sistema"              val={true}         onChange={() => {}} />
             <SettingsRow label="Fechar ao perder foco"      desc="Fecha o launcher ao clicar fora da janela"        val={closeOnBlur}  onChange={setCloseOnBlur} />
             <SettingsRow label="Busca de arquivos"          desc="Inclui arquivos e pastas nos resultados"           val={fileSearch}   onChange={setFileSearch} />
-            <SettingsRow label="Animações de interface"     desc="Transições e micro-animações"                      val={true}         onChange={() => {}} />
-            <SettingsRow label="Som ao abrir"               desc="Feedback sonoro ao ativar o launcher"              val={false}        onChange={() => {}} />
+            <SettingsRow label="Animações de interface"     desc="Transições e micro-animações"                      val={animations}   onChange={setAnimations} />
             <div className="flex items-center py-3.5 border-b border-zinc-200/60 dark:border-zinc-800/60">
               <div className="flex-1 pr-4">
                 <div className="text-sm font-medium text-zinc-800 dark:text-zinc-100">Máximo de resultados</div>
@@ -123,7 +125,8 @@ export function SettingsScreen() {
               <div className="flex gap-2 items-center flex-wrap">
                 {ACCENT_PRESETS.map((p) => {
                   const color = theme === "dark" ? p.dark : p.light;
-                  const isActive = accent === color;
+                  // The saved choice may be the other theme's variant.
+                  const isActive = accentChoice === p.dark || accentChoice === p.light;
                   return (
                     <button
                       key={p.dark}
@@ -148,7 +151,8 @@ export function SettingsScreen() {
                 >
                   <input
                     type="color"
-                    value={accent}
+                    value={accentChoice}
+                    onClick={suspendAutoHide}
                     onChange={(e) => setAccent(e.target.value)}
                     className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
                   />
@@ -187,6 +191,9 @@ export function SettingsScreen() {
 
         {section === "Atalhos" && (
           <div>
+            <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-600 font-mono mb-1">
+              Globais (funcionam em qualquer app)
+            </div>
             {shortcuts.map((item, i) => (
               <ShortcutRow
                 key={i}
@@ -194,6 +201,15 @@ export function SettingsScreen() {
                 keys={item.keys}
                 onSave={(keys) => updateShortcut(i, keys)}
               />
+            ))}
+            <div className="text-[10px] font-semibold tracking-widest uppercase text-zinc-600 font-mono mt-5 mb-1">
+              No launcher (fixos)
+            </div>
+            {IN_APP_KEYS.map((item) => (
+              <div key={item.action} className="flex items-center py-3 border-b border-zinc-200/60 dark:border-zinc-800/60">
+                <span className="flex-1 text-sm text-zinc-500">{item.action}</span>
+                <div className="flex gap-1">{item.keys.map((k) => <Kbd key={k}>{k}</Kbd>)}</div>
+              </div>
             ))}
             <div className="pt-4">
               <button

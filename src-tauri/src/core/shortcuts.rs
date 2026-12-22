@@ -11,41 +11,29 @@ pub struct ShortcutEntry {
     pub keys: Vec<String>,
 }
 
+pub const OPEN_CORELY: &str = "Abrir Corely";
+pub const CLIPBOARD_HISTORY: &str = "Histórico do Clipboard";
+
+/// Global (system-wide) shortcuts, all editable and all registered.
+/// In-app keys (arrows, Enter, Esc) are fixed and only listed by the UI.
 pub fn defaults() -> Vec<ShortcutEntry> {
     vec![
-        ShortcutEntry {
-            action: "Abrir Corely".into(),
-            keys: vec!["⌃".into(), "\\".into()],
-        },
-        ShortcutEntry {
-            action: "Histórico do Clipboard".into(),
-            keys: vec!["⌃".into(), "⇧".into(), "C".into()],
-        },
-        ShortcutEntry {
-            action: "Busca de arquivos".into(),
-            keys: vec!["⌃".into(), "⇧".into(), "F".into()],
-        },
-        ShortcutEntry {
-            action: "Fechar launcher".into(),
-            keys: vec!["Esc".into()],
-        },
-        ShortcutEntry {
-            action: "Próximo resultado".into(),
-            keys: vec!["↓".into()],
-        },
-        ShortcutEntry {
-            action: "Resultado anterior".into(),
-            keys: vec!["↑".into()],
-        },
-        ShortcutEntry {
-            action: "Abrir selecionado".into(),
-            keys: vec!["↵".into()],
-        },
-        ShortcutEntry {
-            action: "Ver ações do item".into(),
-            keys: vec!["⌃".into(), "K".into()],
-        },
+        ShortcutEntry { action: OPEN_CORELY.into(), keys: vec!["⌃".into(), "\\".into()] },
+        // Ctrl+Alt+V: Ctrl+Shift+C/V belong to terminals (copy/paste).
+        ShortcutEntry { action: CLIPBOARD_HISTORY.into(), keys: vec!["⌃".into(), "⌥".into(), "V".into()] },
     ]
+}
+
+/// Keeps the user's keys for actions that still exist, dropping the old
+/// in-app/fake entries an earlier version stored.
+pub fn migrate(stored: Vec<ShortcutEntry>) -> Vec<ShortcutEntry> {
+    defaults()
+        .into_iter()
+        .map(|d| match stored.iter().find(|s| s.action == d.action) {
+            Some(s) if keys_to_shortcut(&s.keys).is_some() => ShortcutEntry { action: d.action, keys: s.keys.clone() },
+            _ => d,
+        })
+        .collect()
 }
 
 // Converts display-key tokens (⌃, ⇧, Espaço, ↵ …) into a Shortcut for the global plugin.
@@ -69,7 +57,19 @@ pub fn keys_to_shortcut(keys: &[String]) -> Option<Shortcut> {
             "→" => code = Some(Code::ArrowRight),
             "⇥" => code = Some(Code::Tab),
             "⌫" => code = Some(Code::Backspace),
-            k if k.len() == 1 => {
+            "F1" => code = Some(Code::F1),
+            "F2" => code = Some(Code::F2),
+            "F3" => code = Some(Code::F3),
+            "F4" => code = Some(Code::F4),
+            "F5" => code = Some(Code::F5),
+            "F6" => code = Some(Code::F6),
+            "F7" => code = Some(Code::F7),
+            "F8" => code = Some(Code::F8),
+            "F9" => code = Some(Code::F9),
+            "F10" => code = Some(Code::F10),
+            "F11" => code = Some(Code::F11),
+            "F12" => code = Some(Code::F12),
+            k if k.chars().count() == 1 => {
                 code = k.chars().next().and_then(char_to_code);
             }
             _ => {}
@@ -132,46 +132,71 @@ fn char_to_code(c: char) -> Option<Code> {
     }
 }
 
-fn read_shortcuts(app: &tauri::AppHandle) -> Vec<ShortcutEntry> {
-    app.store(STORE_FILE)
-        .ok()
-        .and_then(|s| s.get(STORE_KEY))
-        .and_then(|v| serde_json::from_value(v).ok())
-        .unwrap_or_else(defaults)
-}
-
-fn register_open_corely<R: tauri::Runtime>(
-    handle: &impl GlobalShortcutExt<R>,
-    keys: &[String],
-) -> Result<(), tauri_plugin_global_shortcut::Error> {
-    let shortcut = keys_to_shortcut(keys)
-        .unwrap_or_else(|| Shortcut::new(Some(Modifiers::CONTROL), Code::Space));
-
-    handle
-        .global_shortcut()
-        .on_shortcut(shortcut, |app, _, event| {
-            if event.state() == ShortcutState::Pressed {
-                crate::core::window::toggle(app);
-            }
-        })
-}
-
-// Called from lib.rs setup — reads the store and registers the saved global shortcut.
-pub fn init(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let shortcuts: Vec<ShortcutEntry> = app
+fn read_shortcuts<R: tauri::Runtime>(app: &impl tauri::Manager<R>) -> Vec<ShortcutEntry> {
+    let stored: Option<Vec<ShortcutEntry>> = app
         .store(STORE_FILE)
         .ok()
         .and_then(|s| s.get(STORE_KEY))
-        .and_then(|v| serde_json::from_value(v).ok())
-        .unwrap_or_else(defaults);
+        .and_then(|v| serde_json::from_value(v).ok());
+    stored.map(migrate).unwrap_or_else(defaults)
+}
 
-    if let Err(e) = register_open_corely(app, &shortcuts[0].keys) {
-        eprintln!(
-            "[shortcut] failed to register '{}': {e}",
-            shortcuts[0].keys.join("+")
-        );
-        eprintln!("[shortcut] shortcut unavailable — change it in Settings");
+fn write_shortcuts(app: &tauri::AppHandle, shortcuts: &[ShortcutEntry]) -> Result<(), String> {
+    let store = app.store(STORE_FILE).map_err(|e| e.to_string())?;
+    store.set(STORE_KEY, serde_json::to_value(shortcuts).map_err(|e| e.to_string())?);
+    store.save().map_err(|e| e.to_string())
+}
+
+/// What a global shortcut does when pressed.
+fn on_press<R: tauri::Runtime>(action: &str, app: &tauri::AppHandle<R>) {
+    match action {
+        OPEN_CORELY => crate::core::window::toggle(app),
+        CLIPBOARD_HISTORY => {
+            use tauri::Emitter;
+            crate::core::window::show(app);
+            let _ = app.emit("corely://navigate", "clipboard");
+        }
+        _ => {}
     }
+}
+
+/// A global shortcut needs a modifier (or a function key): a plain letter
+/// would be swallowed system-wide.
+pub fn validate(keys: &[String]) -> Result<Shortcut, String> {
+    let shortcut = keys_to_shortcut(keys).ok_or("Tecla não suportada para atalho global.")?;
+    let has_mod = keys.iter().any(|k| ["⌃", "⌥", "⇧", "⌘"].contains(&k.as_str()));
+    let fkey = keys.iter().any(|k| k.len() >= 2 && k.starts_with('F') && k[1..].parse::<u8>().is_ok());
+    if !has_mod && !fkey {
+        return Err("Use Ctrl, Alt, Shift ou Super junto com a tecla (ou uma tecla F1–F12).".into());
+    }
+    Ok(shortcut)
+}
+
+/// (Re)registers every global shortcut. Returns the ones that failed.
+fn register_all<R: tauri::Runtime>(app: &tauri::AppHandle<R>, shortcuts: &[ShortcutEntry]) -> Vec<String> {
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+    let mut failed = Vec::new();
+    for entry in shortcuts {
+        let Some(sc) = keys_to_shortcut(&entry.keys) else { continue };
+        let action = entry.action.clone();
+        let result = gs.on_shortcut(sc, move |app, _, event| {
+            if event.state() == ShortcutState::Pressed {
+                on_press(&action, app);
+            }
+        });
+        if let Err(e) = result {
+            eprintln!("[shortcut] failed to register '{}': {e}", entry.keys.join("+"));
+            failed.push(entry.action.clone());
+        }
+    }
+    failed
+}
+
+// Called from lib.rs setup — reads the store and registers the saved global shortcuts.
+pub fn init(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let shortcuts = read_shortcuts(app);
+    register_all(app.handle(), &shortcuts);
     Ok(())
 }
 
@@ -183,51 +208,71 @@ pub fn get_shortcuts(app: tauri::AppHandle) -> Vec<ShortcutEntry> {
 #[tauri::command]
 pub fn save_shortcut(app: tauri::AppHandle, index: usize, keys: Vec<String>) -> Result<(), String> {
     let mut shortcuts = read_shortcuts(&app);
-
     if index >= shortcuts.len() {
         return Err(format!("index {index} fora do intervalo"));
     }
-
-    if index == 0 {
-        if let Some(new_sc) = keys_to_shortcut(&keys) {
-            if let Some(old_sc) = keys_to_shortcut(&shortcuts[0].keys) {
-                let _ = app.global_shortcut().unregister(old_sc);
-            }
-            app.global_shortcut()
-                .on_shortcut(new_sc, |app, _, event| {
-                    if event.state() == ShortcutState::Pressed {
-                        crate::core::window::toggle(app);
-                    }
-                })
-                .map_err(|e| e.to_string())?;
-        }
+    let new_sc = validate(&keys)?;
+    if let Some(other) = shortcuts
+        .iter()
+        .enumerate()
+        .find(|(i, s)| *i != index && keys_to_shortcut(&s.keys) == Some(new_sc))
+    {
+        return Err(format!("Essa combinação já é usada por \"{}\".", other.1.action));
     }
-
+    let previous = shortcuts.clone();
     shortcuts[index].keys = keys;
-
-    let store = app.store(STORE_FILE).map_err(|e| e.to_string())?;
-    store.set(
-        STORE_KEY,
-        serde_json::to_value(&shortcuts).map_err(|e| e.to_string())?,
-    );
-    store.save().map_err(|e| e.to_string())?;
-
-    Ok(())
+    let failed = register_all(&app, &shortcuts);
+    if failed.contains(&shortcuts[index].action) {
+        // Taken by another program: keep the old combination working.
+        register_all(&app, &previous);
+        return Err("Essa combinação já está em uso por outro programa.".into());
+    }
+    write_shortcuts(&app, &shortcuts)
 }
 
 #[tauri::command]
 pub fn reset_shortcuts(app: tauri::AppHandle) -> Result<Vec<ShortcutEntry>, String> {
     let defs = defaults();
-
-    let _ = app.global_shortcut().unregister_all();
-    register_open_corely(&app, &defs[0].keys).map_err(|e| e.to_string())?;
-
-    let store = app.store(STORE_FILE).map_err(|e| e.to_string())?;
-    store.set(
-        STORE_KEY,
-        serde_json::to_value(&defs).map_err(|e| e.to_string())?,
-    );
-    store.save().map_err(|e| e.to_string())?;
-
+    register_all(&app, &defs);
+    write_shortcuts(&app, &defs)?;
     Ok(defs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn keys(k: &[&str]) -> Vec<String> {
+        k.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn migrates_old_stored_lists() {
+        let old = vec![
+            ShortcutEntry { action: OPEN_CORELY.into(), keys: keys(&["⌃", "⇧", "F"]) },
+            ShortcutEntry { action: "Busca de arquivos".into(), keys: keys(&["⌃", "⇧", "F"]) },
+            ShortcutEntry { action: "Ver ações do item".into(), keys: keys(&["⌃", "K"]) },
+        ];
+        let m = migrate(old);
+        assert_eq!(m.len(), 2);
+        assert_eq!(m[0].keys, keys(&["⌃", "⇧", "F"]), "user's choice kept");
+        assert_eq!(m[1].action, CLIPBOARD_HISTORY);
+    }
+
+    #[test]
+    fn validates_global_combinations() {
+        assert!(validate(&keys(&["A"])).is_err());
+        assert!(validate(&keys(&["⌃", "⇧", "F"])).is_ok());
+        assert!(validate(&keys(&["F9"])).is_ok());
+        assert!(validate(&keys(&["⌃", "Espaço"])).is_ok());
+        assert!(validate(&keys(&["⌃", "Ç"])).is_err());
+    }
+
+    #[test]
+    fn defaults_are_valid_and_distinct() {
+        let d = defaults();
+        let a = validate(&d[0].keys).unwrap();
+        let b = validate(&d[1].keys).unwrap();
+        assert_ne!(a, b);
+    }
 }

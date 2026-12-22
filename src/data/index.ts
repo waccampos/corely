@@ -26,13 +26,14 @@ export interface AccentPreset {
   light: string;
 }
 
+/** Light variants keep ≥ 4.5:1 contrast on the light background. */
 export const ACCENT_PRESETS: AccentPreset[] = [
-  { label: "Verde neon", dark: "#00e676", light: "#16a34a" },
+  { label: "Verde neon", dark: "#00e676", light: "#15803d" },
   { label: "Azul",       dark: "#3b82f6", light: "#2563eb" },
   { label: "Roxo",       dark: "#a855f7", light: "#9333ea" },
-  { label: "Laranja",    dark: "#f97316", light: "#ea580c" },
-  { label: "Rosa",       dark: "#ec4899", light: "#db2777" },
-  { label: "Âmbar",      dark: "#eab308", light: "#ca8a04" },
+  { label: "Laranja",    dark: "#f97316", light: "#c2410c" },
+  { label: "Rosa",       dark: "#ec4899", light: "#be185d" },
+  { label: "Âmbar",      dark: "#eab308", light: "#a16207" },
 ];
 
 export interface Shortcut {

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { EXTENSIONS_DATA, Extension } from "@/data";
+import { ACCENT_PRESETS, EXTENSIONS_DATA, Extension } from "@/data";
 import { check } from "@tauri-apps/plugin-updater";
 
 export type Screen =
@@ -20,8 +20,13 @@ export type Theme = "dark" | "light";
 interface AppContextValue {
   theme: Theme;
   setTheme: (t: Theme) => void;
+  /** Effective accent for the current theme. */
   accent: string;
+  /** What the user picked: a preset (either variant) or a custom color. */
+  accentChoice: string;
   setAccent: (c: string) => void;
+  animations: boolean;
+  setAnimations: (v: boolean) => void;
   compact: boolean;
   setCompact: (v: boolean) => void;
   showIcons: boolean;
@@ -48,6 +53,12 @@ const AppContext = createContext<AppContextValue>({} as AppContextValue);
 
 export const useApp = () => useContext(AppContext);
 
+/** A preset follows the theme (dark/light variant); a custom color doesn't. */
+export function resolveAccent(choice: string, theme: Theme): string {
+  const preset = ACCENT_PRESETS.find((p) => p.dark === choice || p.light === choice);
+  return preset ? preset[theme] : choice;
+}
+
 function persist<T>(key: string, setter: (v: T) => void) {
   return (v: T) => {
     localStorage.setItem(key, String(v));
@@ -60,8 +71,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(
     () => (localStorage.getItem("corely-theme") as Theme) || "dark"
   );
-  const [accent, setAccentState] = useState(
+  const [accentChoice, setAccentState] = useState(
     () => localStorage.getItem("corely-accent") || "#00e676"
+  );
+  const accent = resolveAccent(accentChoice, theme);
+  const [animations, setAnimationsState] = useState(
+    () => localStorage.getItem("corely-animations") !== "false"
   );
   const [compact, setCompactState] = useState(
     () => localStorage.getItem("corely-compact") === "true"
@@ -131,6 +146,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
+    document.documentElement.classList.toggle("no-anim", !animations);
+  }, [animations]);
+
+  useEffect(() => {
     const r = parseInt(accent.slice(1, 3), 16);
     const g = parseInt(accent.slice(3, 5), 16);
     const b = parseInt(accent.slice(5, 7), 16);
@@ -146,7 +165,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         theme,
         setTheme: persist("corely-theme", setThemeState),
         accent,
+        accentChoice,
         setAccent: persist("corely-accent", setAccentState),
+        animations,
+        setAnimations: persist("corely-animations", setAnimationsState),
         compact,
         setCompact: persist("corely-compact", setCompactState),
         showIcons,

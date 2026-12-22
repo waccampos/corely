@@ -24,7 +24,7 @@ O projeto existe porque o Raycast é exclusivo do macOS e o Linux não possui um
 - **Launcher de aplicações** — lista todos os apps instalados via GIO (padrão freedesktop), com ícones e descrições.
 - **Busca de arquivos** — pesquisa recursiva no diretório home em tempo real.
 - **Comandos do sistema** — desligar, reiniciar, suspender e controle de volume via `pactl`.
-- **Atalho global** — `Ctrl+Alt+Espaço` (configurável) invoca o launcher de qualquer lugar.
+- **Atalhos globais** — `Ctrl+\` abre e fecha o launcher e `Ctrl+Alt+V` abre o histórico do clipboard, de qualquer lugar (configuráveis).
 - **Bandeja do sistema** — vive em background na system tray; clique para reabrir.
 - **Aparência personalizável** — tema claro/escuro, cor de destaque com presets + picker livre, modo compacto, toggle de ícones e efeito de transparência (frosted glass).
 - **Atalhos configuráveis** — todos os atalhos de teclado são editáveis e persistidos localmente.
@@ -109,7 +109,7 @@ corely/
 ## Como funciona
 
 1. **Inicialização** — o Tauri cria uma janela transparente, sem decorações, sempre no topo e oculta por padrão. Um ícone é registrado na bandeja do sistema.
-2. **Atalho global** — ao pressionar `Ctrl+Alt+Espaço`, o backend exibe a janela e força o foco (via `_NET_ACTIVE_WINDOW` no X11 para contornar focus-stealing prevention dos WMs).
+2. **Atalho global** — ao pressionar `Ctrl+\`, o backend exibe a janela e força o foco (via `_NET_ACTIVE_WINDOW` no X11 para contornar focus-stealing prevention dos WMs).
 3. **Busca** — o frontend invoca `get_items` (apps + comandos do sistema) na montagem e `search_files` com debounce de 300 ms conforme o usuário digita. Os resultados são agrupados por categoria: *Aplicativos*, *Sistema*, *Pastas* e *Arquivos*.
 4. **Launch** — ao pressionar Enter (ou clicar), `launch_app` é chamado no Rust; para apps do sistema o GIO dispara o `.desktop` correto, para arquivos usa `xdg-open`. A janela é escondida em seguida.
 5. **Configurações** — tema, accent e preferências de layout são persistidos no `localStorage`. Atalhos de teclado usam `tauri-plugin-store` (arquivo `shortcuts.json`).
@@ -120,13 +120,13 @@ corely/
 
 | Ação | Teclas |
 |------|--------|
-| Abrir Corely | `Ctrl+Alt+Espaço` |
+| Abrir / fechar o Corely | `Ctrl+\` |
+| Histórico do Clipboard | `Ctrl+Alt+V` |
 | Navegar resultados | `↑` / `↓` |
-| Abrir selecionado | `Enter` |
-| Ver ações do item | `Ctrl+K` |
-| Limpar / fechar | `Esc` |
+| Executar selecionado | `Enter` |
+| Limpar / voltar / fechar | `Esc` |
 
-Todos os atalhos podem ser alterados em **Configurações → Atalhos**.
+Os atalhos globais podem ser alterados em **Configurações → Atalhos**.
 
 ---
 

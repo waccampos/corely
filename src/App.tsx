@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { autoHideSuspended } from "@/lib/autoHide";
+import { listen } from "@tauri-apps/api/event";
 import { AppProvider, useApp, Screen } from "@/context/AppContext";
 import { Titlebar } from "@/components/Titlebar";
 import { LauncherScreen } from "@/screens/launcher";
@@ -33,6 +34,14 @@ const SCREENS: Record<Screen, React.FC> = {
 
 function AppShell() {
   const { theme, transparency, transparencyAmount, closeOnBlur, screen, setScreen } = useApp();
+
+  // Global "Histórico do Clipboard" shortcut (and others) ask for a screen.
+  useEffect(() => {
+    const off = listen<string>("corely://navigate", (e) => {
+      if (e.payload in SCREENS) setScreen(e.payload as Screen);
+    }).catch(() => () => {});
+    return () => { off.then((fn) => fn()); };
+  }, [setScreen]);
 
   // The window keeps its screen when it regains focus: going back to the
   // launcher every time threw away unsaved work (snippet edits, JSON input).

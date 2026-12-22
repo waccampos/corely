@@ -146,3 +146,11 @@
     --accent-border: rgba(0, 230, 118, 0.22);
   }
 }
+
+/* "Animações de interface" desligado */
+.no-anim *,
+.no-anim *::before,
+.no-anim *::after {
+  transition: none !important;
+  animation: none !important;
+}

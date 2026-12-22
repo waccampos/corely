@@ -7,14 +7,21 @@ export function useShortcuts() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    invoke<Shortcut[]>("get_shortcuts").then(setShortcuts).finally(() => setLoading(false));
+    invoke<Shortcut[]>("get_shortcuts")
+      .then((s) => setShortcuts(Array.isArray(s) ? s : []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
-  const updateShortcut = async (index: number, keys: string[]) => {
-    await invoke("save_shortcut", { index, keys });
-    setShortcuts((prev) =>
-      prev.map((s, i) => (i === index ? { ...s, keys } : s))
-    );
+  /** Resolves to an error message (invalid or taken), or null when saved. */
+  const updateShortcut = async (index: number, keys: string[]): Promise<string | null> => {
+    try {
+      await invoke("save_shortcut", { index, keys });
+    } catch (e) {
+      return String(e);
+    }
+    setShortcuts((prev) => prev.map((s, i) => (i === index ? { ...s, keys } : s)));
+    return null;
   };
 
   const resetShortcuts = async () => {

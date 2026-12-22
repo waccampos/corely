@@ -9,53 +9,65 @@ export function ShortcutRow({
 }: {
   action: string;
   keys: string[];
-  onSave: (keys: string[]) => void;
+  /** Resolves to an error message, or null when saved. */
+  onSave: (keys: string[]) => Promise<string | null>;
 }) {
   const [editing, setEditing] = useState(false);
   const [preview, setPreview] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (editing) ref.current?.focus();
   }, [editing]);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = async (e: React.KeyboardEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (e.key === "Escape") { setEditing(false); setPreview([]); return; }
     const combo = captureCombo(e);
-    if (!combo) return;
+    if (!combo) {
+      // Modifiers held so far: show them while waiting for the key.
+      setPreview(captureCombo({ ...e, key: "" })?.filter(Boolean) ?? []);
+      return;
+    }
     setPreview(combo);
-    onSave(combo);
+    const problem = await onSave(combo);
+    setError(problem);
     setEditing(false);
+    setPreview([]);
   };
 
   return (
-    <div className="flex items-center py-3 border-b border-zinc-200/60 dark:border-zinc-800/60 group">
-      <span className="flex-1 text-sm text-zinc-700 dark:text-zinc-200">{action}</span>
-      {editing ? (
-        <div
-          ref={ref}
-          tabIndex={0}
-          onKeyDown={handleKeyDown}
-          onBlur={() => { setEditing(false); setPreview([]); }}
-          className="flex gap-1 items-center px-2 py-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-dim)] min-w-[80px] outline-none cursor-text"
-        >
-          {preview.length > 0
-            ? preview.map((k, i) => <Kbd key={i}>{k}</Kbd>)
-            : <span className="text-[10px] text-zinc-500 whitespace-nowrap">Pressione...</span>}
-        </div>
-      ) : (
-        <button
-          onClick={() => setEditing(true)}
-          title="Clique para editar"
-          className="flex gap-1 hover:opacity-60 transition-opacity"
-        >
-          {keys.map((k, i) => <Kbd key={i}>{k}</Kbd>)}
-        </button>
-      )}
+    <div className="py-3 border-b border-zinc-200/60 dark:border-zinc-800/60">
+      <div className="flex items-center">
+        <span className="flex-1 text-sm text-zinc-700 dark:text-zinc-200">{action}</span>
+        {editing ? (
+          <div
+            ref={ref}
+            tabIndex={0}
+            role="textbox"
+            aria-label={`Novo atalho para ${action}`}
+            onKeyDown={handleKeyDown}
+            onBlur={() => { setEditing(false); setPreview([]); }}
+            className="flex gap-1 items-center px-2 py-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-dim)] min-w-[80px] outline-none cursor-text"
+          >
+            {preview.length > 0
+              ? preview.map((k, i) => <Kbd key={i}>{k}</Kbd>)
+              : <span className="text-[10px] text-zinc-500 whitespace-nowrap">Pressione a combinação…</span>}
+          </div>
+        ) : (
+          <button
+            onClick={() => { setError(null); setEditing(true); }}
+            title="Clique para editar"
+            aria-label={`Editar atalho ${action}`}
+            className="flex gap-1 hover:opacity-60 transition-opacity"
+          >
+            {keys.map((k, i) => <Kbd key={i}>{k}</Kbd>)}
+          </button>
+        )}
+      </div>
+      {error && <div role="alert" className="text-[11px] text-red-500 mt-1">{error}</div>}
     </div>
   );
 }
-
-
